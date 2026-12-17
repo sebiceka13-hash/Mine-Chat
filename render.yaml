@@ -1,0 +1,52 @@
+# Render Blueprint - MineChat 2.0
+# This project is a Node.js/Express app (server.js) that serves both the static
+# frontend (public/) and the API (/api/chat, /api/image, /api/models, /api/extract,
+# /api/about, /api/auth/session, /auth/*). It MUST be a Render WEB SERVICE, not a
+# Static Site: Render executes `npm start` -> `node server.js`, which listens on
+# 0.0.0.0:$PORT (PORT is injected automatically by Render).
+#
+# NOTE: `name` sets the Render service name/URL. If a Web Service already exists
+# for this project, do not create a duplicate: either apply these same settings
+# (Build/Start/Health Check + Environment Variables) to that existing service, or
+# set `name` below to the existing service name so its URL does not change.
+
+services:
+  - type: web
+    name: minechat
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/about
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: FAST_MODEL
+        value: gpt-4o-mini
+      - key: THINKING_MODEL
+        value: gpt-4o
+      - key: PRO_MODEL
+        value: gpt-4.1
+      - key: IMAGE_MODEL
+        value: gpt-image-1
+      - key: SESSION_SECRET
+        generateValue: true
+      # Optional OAuth providers (leave unset to disable sign-in with that provider).
+      # Set real values in the Render dashboard; never commit them to the repo.
+      # - key: GOOGLE_CLIENT_ID
+      #   sync: false
+      # - key: GOOGLE_CLIENT_SECRET
+      #   sync: false
+      # - key: APPLE_CLIENT_ID
+      #   sync: false
+      # - key: APPLE_TEAM_ID
+      #   sync: false
+      # - key: APPLE_KEY_ID
+      #   sync: false
+      # - key: APPLE_PRIVATE_KEY
+      #   sync: false

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0f0d">
+  <title>MineChat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg-scene" aria-hidden="true">
+    <div class="bg-orb bg-orb-a"></div>
+    <div class="bg-orb bg-orb-b"></div>
+    <div class="bg-grid"></div>
+  </div>
+
+  <div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <a class="brand" href="#" onclick="newChat();return false" aria-label="MineChat home">
+          <span class="brand-mark">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="m19 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z"/></svg>
+          </span>
+          <span class="brand-name">MineChat</span>
+        </a>
+
+        <div class="sidebar-header-actions">
+          <button class="icon-button sidebar-new" onclick="newChat()" title="Bisedë e re" aria-label="Bisedë e re">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+
+          <button class="icon-button sidebar-close" onclick="toggleSidebar()" title="Mbyll menynë" aria-label="Mbyll menynë">
+            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Menuja kryesore">
+        <button class="nav-button primary-nav" onclick="newChat()">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Bisedë e re</span>
+        </button>
+
+        <button class="nav-button" onclick="searchChats()">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <span>Kërko biseda</span>
+        </button>
+
+        <button class="nav-button" onclick="exploreModels()">
+          <svg viewBox="0 0 24 24"><path d="M12 3 14.2 8.8 20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3Z"/><path d="M19 16.5 20 19l2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5Z"/></svg>
+          <span>Eksploro modelet</span>
+        </button>
+
+        <button class="nav-button" onclick="openImageStudio()">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <span>Image Studio</span>
+        </button>
+
+        <button class="nav-button" onclick="openProjectsModal()">
+          <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+          <span>Projektet</span>
+        </button>
+
+        <button class="nav-button" id="memory-nav-button" onclick="openMemoryModal()">
+          <svg viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 0-4 4v1a4 4 0 0 0 0 8v1a4 4 0 0 0 8 0v-1a4 4 0 0 0 0-8V7a4 4 0 0 0-4-4Z"/><path d="M12 7v10"/></svg>
+          <span>Memoria</span>
+          <span class="nav-badge" id="memory-count" hidden></span>
+        </button>
+      </nav>
+
+      <div class="projects-section" id="projects-section">
+        <div class="projects-head">
+          <span class="section-label">Projektet</span>
+          <button type="button" class="projects-manage" onclick="openProjectsModal()" title="Menaxho projektet" aria-label="Menaxho projektet">+</button>
+        </div>
+        <div id="projects-list" class="projects-list"></div>
+      </div>
+
+      <div class="history-section">
+        <div class="history-search" id="history-search-wrap" hidden>
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input id="history-search-input" type="search" placeholder="Kërko biseda..." aria-label="Kërko biseda">
+          <button type="button" id="history-search-clear" title="Pastro kërkimin" aria-label="Pastro kërkimin">×</button>
+        </div>
+
+        <div class="section-label">Bisedat e fundit</div>
+        <div id="history" class="history"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="account-panel" id="account-panel"></div>
+
+        <div class="footer-actions">
+          <button class="footer-action" onclick="openSettingsModal()" aria-label="Cilësimet">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+            <span>Cilësimet</span>
+          </button>
+
+          <button class="footer-action" onclick="toggleTheme()" aria-label="Ndrysho temën">
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2 12h2.2M19.8 12H22M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg>
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24"><path d="M14.5 3.5a8.5 8.5 0 1 0 6 14.5 7 7 0 1 1-6-14.5Z"/></svg>
+            <span id="theme-label">Dark mode</span>
+          </button>
+
+          <button class="footer-action" id="account-action" onclick="openAccountModal()" aria-label="Llogaria">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            <span id="account-action-label">Sign in</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="closeSidebar()" aria-hidden="true"></div>
+
+    <!-- MAIN -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button" onclick="toggleSidebar()" title="Hap/Mbyll bisedat" aria-label="Hap/Mbyll bisedat">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+
+          <button class="icon-button" onclick="newChat()" title="Bisedë e re" aria-label="Bisedë e re">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+
+          <button class="icon-button" onclick="searchChats()" title="Kërko" aria-label="Kërko">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          </button>
+
+          <div class="topbar-brand">
+            <span class="topbar-dot"></span>
+            <span class="topbar-title">MineChat</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="model-select-wrap">
+            <label class="model-label" for="model-selector">Modeli</label>
+            <select id="model-selector" aria-label="Zgjidh modelin">
+              <option value="fast">Mine Fast</option>
+              <option value="thinking">Mine Thinking</option>
+              <option value="pro">Mine Pro</option>
+            </select>
+          </div>
+
+          <button class="share-button" onclick="shareChat()" aria-label="Kopjo bisedën">
+            <svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+            <span>Share</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="project-banner" id="project-banner" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+        <span class="project-banner-label">Projekt aktiv</span>
+        <strong id="project-banner-name"></strong>
+        <button type="button" id="project-banner-clear" title="Dil nga projekti" aria-label="Dil nga projekti">×</button>
+      </div>
+
+      <!-- CONVERSATION -->
+      <section class="conversation" id="conversation">
+        <div class="welcome" id="welcome">
+          <div class="welcome-badge">
+            <span class="welcome-badge-dot"></span>
+            MineChat AI
+          </div>
+          <div class="welcome-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="m19 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z"/></svg>
+          </div>
+          <h1>Si mund të të ndihmoj sot?</h1>
+          <p class="welcome-sub">Shkruaj një pyetje, kërko ide, ose merr ndihmë me kod dhe projekte.</p>
+
+          <div class="suggestions">
+            <button class="suggestion-card" onclick="suggest('Më ndihmo të krijoj një website modern')">
+              <span class="suggestion-icon">⌘</span>
+              <span class="suggestion-text">
+                <strong>Krijo një website</strong>
+                <small>Ide, strukturë dhe kod</small>
+              </span>
+            </button>
+
+            <button class="suggestion-card" onclick="suggest('Shpjegomë këtë koncept në mënyrë të thjeshtë')">
+              <span class="suggestion-icon">✦</span>
+              <span class="suggestion-text">
+                <strong>Mëso diçka të re</strong>
+                <small>Shpjegime të qarta</small>
+              </span>
+            </button>
+
+            <button class="suggestion-card" onclick="suggest('Më ndihmo të shkruaj dhe të rregulloj kod')">
+              <span class="suggestion-icon">&lt;/&gt;</span>
+              <span class="suggestion-text">
+                <strong>Programim dhe kodim</strong>
+                <small>Debug, shembuj, zgjidhje</small>
+              </span>
+            </button>
+
+            <button class="suggestion-card" onclick="suggest('Më jep ide kreative për një projekt')">
+              <span class="suggestion-icon">◈</span>
+              <span class="suggestion-text">
+                <strong>Gjenero ide</strong>
+                <small>Projekte dhe frymëzim</small>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div id="messages" class="messages"></div>
+      </section>
+
+      <!-- MESSAGE COMPOSER -->
+      <footer class="composer-area">
+        <form class="composer" id="chat-form" autocomplete="off">
+          <div class="composer-shell">
+            <div class="pending-image" id="pending-image" hidden>
+              <div class="pending-image-frame">
+                <img id="pending-image-preview" alt="Imazhi i zgjedhur" />
+                <button type="button" class="pending-image-remove" id="pending-image-remove" aria-label="Hiq imazhin" title="Hiq imazhin">×</button>
+              </div>
+              <div class="pending-image-meta">
+                <span class="pending-image-name" id="pending-image-name"></span>
+                <span class="pending-image-note">Imazhi do të dërgohet me mesazhin</span>
+              </div>
+            </div>
+
+            <div class="pending-document" id="pending-document" hidden>
+              <div class="pending-document-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z"/><path d="M14 2v6h6"/></svg>
+              </div>
+              <div class="pending-document-meta">
+                <span class="pending-image-name" id="pending-document-name"></span>
+                <span class="pending-image-note" id="pending-document-status">Duke lexuar dokumentin...</span>
+                <div class="upload-progress" id="document-progress" hidden><span></span></div>
+              </div>
+              <button type="button" class="pending-image-remove" id="pending-document-remove" aria-label="Hiq dokumentin" title="Hiq dokumentin">×</button>
+            </div>
+
+            <textarea
+              id="message"
+              placeholder="Ask anything..."
+              rows="1"
+              aria-label="Shkruaj mesazhin"
+            ></textarea>
+
+            <div class="composer-controls">
+              <div class="composer-controls-left">
+                <button
+                  type="button"
+                  class="composer-tool"
+                  id="attach-button"
+                  aria-label="Bashkangjit"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  title="Bashkangjit"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+
+                <button type="button" class="composer-tool" id="camera-button" aria-label="Hap kamerën" title="Kamera">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+                </button>
+
+                <button type="button" class="composer-tool" id="gallery-button" aria-label="Ngarko imazh" title="Ngarko imazh">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                </button>
+                <input id="gallery-input" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+                <input id="document-input" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+
+                <button type="button" class="composer-tool" id="web-search-button" aria-label="Kërkim në web" aria-pressed="false" title="Kërkim në web">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"/></svg>
+                </button>
+                <span class="voice-status" id="voice-status" hidden>Duke dëgjuar...</span>
+
+                <div class="attachment-menu" id="attachment-menu" role="menu" hidden>
+                  <button type="button" role="menuitem" data-attachment="camera">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+                    <span>Kamera</span>
+                  </button>
+                  <button type="button" role="menuitem" data-attachment="gallery">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                    <span>Ngarko imazh</span>
+                  </button>
+                  <button type="button" role="menuitem" data-attachment="file">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z"/><path d="M14 2v6h6"/></svg>
+                    <span>Bashkangjit skedar</span>
+                  </button>
+                  <button type="button" role="menuitem" data-attachment="image">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>
+                    <span>Gjenero imazh</span>
+                  </button>
+                  <button type="button" role="menuitem" data-attachment="document">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+                    <span>Analizo dokument</span>
+                  </button>
+                  <button type="button" role="menuitem" data-attachment="paste">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 3h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3l1-3Z"/><path d="M9 13h6M9 17h4"/></svg>
+                    <span>Ngjit tekst</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="composer-controls-right">
+                <div class="mode-switch" role="group" aria-label="Modaliteti i bisedës">
+                  <button
+                    type="button"
+                    class="mode-choice chat-choice active"
+                    id="mode-chat-button"
+                    data-mode="fast"
+                    data-tooltip="Chat · përgjigje të shpejta"
+                    aria-pressed="true"
+                    aria-label="Chat — përgjigje të shpejta (Mine Fast)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+                    <span>Chat</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="mode-choice think-choice"
+                    id="mode-think-button"
+                    data-mode="thinking"
+                    data-tooltip="Think · arsyim më i thellë"
+                    aria-pressed="false"
+                    aria-label="Think — arsyim më i thellë (Mine Thinking)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg>
+                    <span>Think</span>
+                  </button>
+                </div>
+
+                <button type="button" class="mode-indicator image-mode-pill" id="image-mode-button" aria-pressed="false" title="Modaliteti i imazhit" aria-label="Modaliteti i imazhit">
+                  <span id="image-mode-label">Image</span>
+                </button>
+
+                <button type="button" class="mode-indicator" id="composer-mode" title="Ndërro modelin" aria-label="Ndërro modelin">
+                  <span id="composer-mode-label">Mine Fast</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+
+                <button
+                  type="button"
+                  class="composer-tool mic-button"
+                  id="mic-button"
+                  aria-label="Dikto mesazhin"
+                  aria-pressed="false"
+                  title="Dikto mesazhin"
+                  hidden
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+                </button>
+
+                <button type="submit" class="send-button" id="send" aria-label="Dërgo" title="Dërgo" disabled>
+                  <svg id="send-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 19V5m-7 7 7-7 7 7"/>
+                  </svg>
+                  <svg id="stop-icon" viewBox="0 0 24 24" aria-hidden="true" style="display:none">
+                    <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <p class="disclaimer">MineChat mund të bëjë gabime. Kontrollo informacionet e rëndësishme.</p>
+      </footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button type="button" class="modal-close" id="modal-close" aria-label="Mbyll">×</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="camera-modal" hidden>
+    <div class="modal-card camera-card" role="dialog" aria-modal="true" aria-labelledby="camera-title">
+      <div class="modal-head">
+        <h2 id="camera-title">Kamera</h2>
+        <button type="button" class="modal-close" id="camera-close" aria-label="Mbyll">×</button>
+      </div>
+      <div class="modal-body camera-body">
+        <p id="camera-status" class="camera-status">Duke hapur kamerën...</p>
+        <video id="camera-video" autoplay playsinline muted></video>
+        <canvas id="camera-canvas" hidden></canvas>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-action" id="camera-cancel">Anulo</button>
+        <button type="button" class="modal-action primary" id="camera-capture">Bëj foto</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
