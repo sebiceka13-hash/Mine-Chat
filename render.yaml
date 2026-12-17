@@ -36,6 +36,12 @@ services:
         value: gpt-image-1
       - key: SESSION_SECRET
         generateValue: true
+      # Single service by default: server.js serves public/ and /api/* on the
+      # same origin, so no CORS/API-base configuration is needed. Only for
+      # split hosting (separate frontend + backend services) set:
+      # - key: FRONTEND_ORIGIN
+      #   sync: false
+      # ...and set window.MINECHAT_API_BASE in public/config.js to the backend URL.
       # Optional OAuth providers (leave unset to disable sign-in with that provider).
       # Set real values in the Render dashboard; never commit them to the repo.
       # - key: GOOGLE_CLIENT_ID

@@ -11,13 +11,55 @@ const { version: APP_VERSION } = require("./package.json");
 const app = express();
 
 app.set("trust proxy", 1);
+
+// Optional split-hosting support: when the frontend is served from another origin
+// (e.g. a static site + this Express app as a separate Web Service), set
+// FRONTEND_ORIGIN to the frontend origin(s), comma-separated. Same-origin
+// deployments need no configuration and receive no CORS headers.
+function normalizeOrigin(value) {
+  const raw = String(value || "").trim().replace(/\/+$/, "");
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    if (!/^https?:$/.test(parsed.protocol)) return "";
+    return parsed.origin;
+  } catch {
+    return "";
+  }
+}
+
+const ALLOWED_FRONTEND_ORIGINS = String(process.env.FRONTEND_ORIGIN || "")
+  .split(",")
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+function isAllowedFrontendOrigin(origin) {
+  const normalized = normalizeOrigin(origin);
+  return !!normalized && ALLOWED_FRONTEND_ORIGINS.includes(normalized);
+}
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && isAllowedFrontendOrigin(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
+    res.setHeader("Access-Control-Max-Age", "600");
+    if (req.method === "OPTIONS") return res.status(204).end();
+  }
+  next();
+});
+
 app.use(express.json({ limit: "20mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
+const OPENAI_MODEL_FALLBACK = String(process.env.OPENAI_MODEL || "").trim();
 const MODELS = {
-  fast: process.env.FAST_MODEL,
-  thinking: process.env.THINKING_MODEL,
-  pro: process.env.PRO_MODEL
+  fast: process.env.FAST_MODEL || OPENAI_MODEL_FALLBACK || undefined,
+  thinking: process.env.THINKING_MODEL || OPENAI_MODEL_FALLBACK || undefined,
+  pro: process.env.PRO_MODEL || OPENAI_MODEL_FALLBACK || undefined
 };
 
 const MODEL_LABELS = {
@@ -100,7 +142,7 @@ function publicModels() {
       reason: !hasKey
         ? "Mungon OPENAI_API_KEY (.env lokalisht ose Environment Variables në Render)."
         : !model
-          ? "Modeli nuk është konfiguruar (.env lokalisht ose Environment Variables në Render)."
+          ? "Modeli nuk është konfiguruar (.env lokalisht ose Environment Variables në Render: FAST_MODEL/THINKING_MODEL/PRO_MODEL ose OPENAI_MODEL)."
           : "",
       vision: configured && modelSupportsVision(mode, model),
       webSearch: configured && modelSupportsWebSearch(mode, model)
@@ -216,7 +258,7 @@ function safeError(error) {
     return { status: 400, message: "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Environment Variables në Render." };
   }
   if (code === "missing_model") {
-    return { status: 400, message: "Mungon konfigurimi i modelit: vendos FAST_MODEL, THINKING_MODEL dhe PRO_MODEL në .env (lokalisht) ose te Environment Variables në Render." };
+    return { status: 400, message: "Mungon konfigurimi i modelit: vendos FAST_MODEL, THINKING_MODEL dhe PRO_MODEL (ose OPENAI_MODEL) në .env (lokalisht) ose te Environment Variables në Render." };
   }
   if (code === "validation_error") {
     return { status: error?.status || 400, message: error?.message || "Kërkesë e pavlefshme." };
@@ -614,10 +656,25 @@ function appOrigin(req) {
   return `${req.protocol}://${req.get("host")}`;
 }
 
+// When a separate frontend origin is configured, redirects after OAuth go back
+// to that frontend; otherwise they stay on this server (same-origin default).
+function frontendBaseUrl() {
+  return ALLOWED_FRONTEND_ORIGINS[0] || "";
+}
+
 function safeReturnTo(value) {
-  const raw = String(value || "");
-  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return "/";
-  return raw.slice(0, 300);
+  const raw = String(value || "").trim();
+  if (!raw) return "/";
+  if (raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\")) return raw.slice(0, 300);
+  if (ALLOWED_FRONTEND_ORIGINS.length) {
+    try {
+      const parsed = new URL(raw);
+      if (ALLOWED_FRONTEND_ORIGINS.includes(parsed.origin)) {
+        return `${parsed.origin}${parsed.pathname || "/"}${parsed.search || ""}${parsed.hash || ""}`.slice(0, 500);
+      }
+    } catch {}
+  }
+  return "/";
 }
 
 function readPrivateKey(raw) {
@@ -696,11 +753,17 @@ function publicUser(session) {
   };
 }
 
+function sessionCookieSameSite(req) {
+  // Split hosting on public HTTPS domains needs SameSite=None so the browser
+  // sends the session cookie on cross-origin fetch calls with credentials.
+  return ALLOWED_FRONTEND_ORIGINS.length > 0 && isSecureRequest(req) ? "none" : "lax";
+}
+
 function setSessionCookie(req, res, session) {
   const token = createSignedToken(session, SESSION_TTL_MS);
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: sessionCookieSameSite(req),
     secure: isSecureRequest(req),
     path: "/",
     maxAge: SESSION_TTL_MS
@@ -710,7 +773,7 @@ function setSessionCookie(req, res, session) {
 function clearSessionCookie(req, res) {
   res.clearCookie(SESSION_COOKIE, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: sessionCookieSameSite(req),
     secure: isSecureRequest(req),
     path: "/"
   });
@@ -719,11 +782,12 @@ function clearSessionCookie(req, res) {
 function setStateCookie(req, res, payload) {
   const token = createSignedToken(payload, STATE_TTL_MS);
   const secure = isSecureRequest(req);
+  const crossSite = payload.provider === "apple" || ALLOWED_FRONTEND_ORIGINS.length > 0;
   res.cookie(STATE_COOKIE, token, {
     httpOnly: true,
     // Apple posts back cross-site (response_mode=form_post), so the state cookie
     // must be SameSite=None on HTTPS for the browser to send it on that POST.
-    sameSite: payload.provider === "apple" && secure ? "none" : "lax",
+    sameSite: crossSite && secure ? "none" : "lax",
     secure,
     path: "/",
     maxAge: STATE_TTL_MS
@@ -733,14 +797,14 @@ function setStateCookie(req, res, payload) {
 function clearStateCookie(req, res) {
   res.clearCookie(STATE_COOKIE, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: sessionCookieSameSite(req),
     secure: isSecureRequest(req),
     path: "/"
   });
 }
 
 function authErrorRedirect(res, code) {
-  res.redirect(`/?auth_error=${encodeURIComponent(code)}`);
+  res.redirect(`${frontendBaseUrl()}/?auth_error=${encodeURIComponent(code)}`);
 }
 
 function authSuccessRedirect(res, returnTo) {

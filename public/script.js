@@ -62,6 +62,88 @@ const modeThinkButton = document.getElementById("mode-think-button");
 const accountPanel = document.getElementById("account-panel");
 const accountActionLabel = document.getElementById("account-action-label");
 
+/* ---------- API CONNECTION (SAME-ORIGIN BY DEFAULT, CONFIGURABLE FOR SPLIT HOSTING) ---------- */
+
+function normalizeApiBase(value) {
+  const raw = String(value || "").trim().replace(/\/+$/, "");
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, window.location.href);
+    if (!/^https?:$/.test(parsed.protocol)) return "";
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return "";
+  }
+}
+
+// Backend origin. Empty string means "same origin that served this page" (default,
+// single Render Web Service). For split hosting, set window.MINECHAT_API_BASE in
+// config.js (or the minechat-api-base meta tag) to the public backend URL.
+const API_BASE = (() => {
+  const meta = document.querySelector('meta[name="minechat-api-base"]');
+  const configured =
+    (typeof window.MINECHAT_API_BASE === "string" && window.MINECHAT_API_BASE.trim()) ||
+    (meta && meta.content ? meta.content.trim() : "");
+  return normalizeApiBase(configured);
+})();
+
+const API_IS_CROSS_ORIGIN = (() => {
+  if (!API_BASE) return false;
+  try {
+    return new URL(API_BASE).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+})();
+
+function apiOrigin() {
+  if (API_BASE) {
+    try {
+      return new URL(API_BASE, window.location.href).origin;
+    } catch {}
+  }
+  return window.location.origin;
+}
+
+function apiUrl(path) {
+  const clean = String(path || "");
+  if (!API_BASE || /^https?:\/\//i.test(clean)) return clean;
+  return `${API_BASE}${clean.startsWith("/") ? clean : `/${clean}`}`;
+}
+
+function backendUnreachableMessage() {
+  if (!/^https?:$/.test(window.location.protocol)) {
+    return "Faqja është hapur jashtë serverit të MineChat (si skedar lokal ose parapamje statike). Hape përmes serverit: http://localhost:3000 lokalisht ose URL-së së Render.";
+  }
+  if (API_IS_CROSS_ORIGIN) {
+    return `Nuk mund të lidhem me serverin e MineChat në ${API_BASE}. Kontrollo që backend-i është duke punuar dhe që origjina ${window.location.origin} është lejuar në FRONTEND_ORIGIN të serverit.`;
+  }
+  return "Nuk mund të lidhem me serverin. Kontrollo lidhjen dhe provo përsëri.";
+}
+
+async function apiFetch(path, options = {}) {
+  const target = apiUrl(path);
+  let requestOptions = options;
+  if (/^https?:\/\//i.test(target)) {
+    try {
+      if (new URL(target).origin !== window.location.origin && !("credentials" in options)) {
+        requestOptions = { ...options, credentials: "include" };
+      }
+    } catch {}
+  }
+  try {
+    return await fetch(target, requestOptions);
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    console.error(`[MineChat] Kërkesa dështoi: ${target}`, error);
+    const wrapped = new Error(backendUnreachableMessage());
+    wrapped.isNetworkError = true;
+    wrapped.cause = error;
+    wrapped.apiTarget = target;
+    throw wrapped;
+  }
+}
+
 /* ---------- STORAGE (SCOPED PER ACCOUNT / GUEST) ---------- */
 
 let dataScope = "";
@@ -151,6 +233,7 @@ let memoryEnabled = false;
 let activeProjectId = null;
 let availableModels = [];
 let modelConfig = null;
+let modelsLoadError = "";
 let activeController = null;
 let pendingImage = null; // { dataUrl, mime, name }
 let pendingDocument = null; // { name, text, chars, truncated }
@@ -1166,22 +1249,27 @@ function selectedModelInfo() {
 }
 
 function precheckChatConfig(mode) {
-  if (!modelConfig) return "";
+  if (!modelConfig) return modelsLoadError || "";
   const info = availableModels.find((model) => model.id === mode);
   if (mode && info?.configured) return "";
-  return "Asnjë model nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe modelet (FAST_MODEL, THINKING_MODEL, PRO_MODEL) në .env lokalisht ose te Environment Variables në Render.";
+  return "Asnjë model nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe modelet (FAST_MODEL, THINKING_MODEL, PRO_MODEL ose OPENAI_MODEL) në .env lokalisht ose te Environment Variables në Render.";
 }
 
 function precheckImageConfig() {
-  if (modelConfig && modelConfig.image && !modelConfig.image.configured) {
+  if (!modelConfig) return modelsLoadError || "";
+  if (modelConfig.image && !modelConfig.image.configured) {
     return "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Environment Variables në Render.";
   }
   return "";
 }
 
 function friendlyError(error) {
+  if (error?.isNetworkError) return error.message || backendUnreachableMessage();
   if (error?.name === "TypeError") {
-    return "Nuk mund të lidhem me serverin. Kontrollo lidhjen dhe provo përsëri.";
+    const detail = String(error?.message || "");
+    console.error("[MineChat] Gabim TypeError:", error);
+    if (/fetch|network|load failed/i.test(detail)) return backendUnreachableMessage();
+    return detail || backendUnreachableMessage();
   }
   return error?.message || "Gabim i panjohur.";
 }
@@ -1200,6 +1288,9 @@ async function requestAssistantReply(chat, options = {}) {
   activeController = new AbortController();
 
   try {
+    // /api/models may have failed transiently (e.g. server cold start). Retry once
+    // before sending so the request is not fired blind against an unknown state.
+    if (!modelConfig) await loadModels();
     const mode = modelSelector.value;
     const precheck = precheckChatConfig(mode);
     if (precheck) throw new Error(precheck);
@@ -1224,7 +1315,7 @@ async function requestAssistantReply(chat, options = {}) {
     const webActive = webSearchEnabled && (modelConfig ? selected?.webSearch === true : true);
     if (webActive) payload.webSearch = true;
 
-    const response = await fetch("/api/chat", {
+    const response = await apiFetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: activeController.signal,
@@ -1349,6 +1440,7 @@ async function requestImageGeneration(chat, prompt, loadingText = "Po gjeneroj i
   activeController = new AbortController();
 
   try {
+    if (!modelConfig) await loadModels();
     const precheck = precheckImageConfig();
     if (precheck) throw new Error(precheck);
     const data = await callImageApi(prompt, size, activeController.signal);
@@ -1426,7 +1518,7 @@ function regenerateResponse() {
 async function callImageApi(prompt, size, signal) {
   const body = { prompt };
   if (size) body.size = size;
-  const response = await fetch("/api/image", {
+  const response = await apiFetch("/api/image", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal,
@@ -1722,6 +1814,7 @@ async function studioGenerate(promptOverride, sizeOverride) {
   updateStudioResult();
 
   try {
+    if (!modelConfig) await loadModels();
     const precheck = precheckImageConfig();
     if (precheck) throw new Error(precheck);
     const data = await callImageApi(prompt, size, controller.signal);
@@ -2477,13 +2570,24 @@ function toggleWebSearch() {
 
 async function loadModels() {
   try {
-    const response = await fetch("/api/models", { headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    modelConfig = await response.json();
+    const response = await apiFetch("/api/models", { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(`Serveri i modeleve ktheu HTTP ${response.status}. Kontrollo që /api/models ekziston në backend-in e saktë.`);
+    }
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("Përgjigjja e /api/models nuk është JSON. Hape faqen nga serveri i MineChat (Express), jo nga një host statik ose skedar lokal.");
+    }
+    modelConfig = data;
     availableModels = Array.isArray(modelConfig.models) ? modelConfig.models : [];
-  } catch {
+    modelsLoadError = "";
+  } catch (error) {
     modelConfig = null;
     availableModels = [];
+    modelsLoadError = error?.message || backendUnreachableMessage();
+    console.error("[MineChat] /api/models dështoi:", error);
   }
 
   rebuildModelSelector();
@@ -2564,14 +2668,15 @@ function setModel(mode, options = {}) {
   return true;
 }
 
-function selectChatMode(mode) {
+async function selectChatMode(mode) {
   if (busy) return;
+  if (!modelConfig) await loadModels();
   const model = availableModels.find((item) => item.id === mode);
   const modeName = mode === "thinking" ? "Think (Mine Thinking)" : "Chat (Mine Fast)";
   if (!model || !model.configured) {
     const envName = mode === "thinking" ? "THINKING_MODEL" : "FAST_MODEL";
     const reason = !modelConfig
-      ? "Konfigurimi i modeleve nuk u lexua nga serveri. Kontrollo që serveri është duke punuar."
+      ? (modelsLoadError || "Konfigurimi i modeleve nuk u lexua nga serveri. Kontrollo që serveri është duke punuar.")
       : `Modaliteti ${modeName} nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe ${envName} në .env (lokalisht) ose te Environment Variables në Render.`;
     showToast(reason, "error", 5200);
     return;
@@ -2837,7 +2942,7 @@ async function handleDocumentFile(file) {
     if (!base64) throw new Error("Skedari është bosh ose i pavlefshëm.");
     if (requestId !== documentRequestId) return;
 
-    const response = await fetch("/api/extract", {
+    const response = await apiFetch("/api/extract", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: meta.name, mime: meta.mime, dataBase64: base64 })
@@ -3270,7 +3375,7 @@ const AUTH_ERROR_TEXT = {
 };
 
 function authErrorMessage(code) {
-  const origin = window.location.origin;
+  const origin = apiOrigin();
   if (AUTH_ERROR_TEXT[code]) return AUTH_ERROR_TEXT[code];
   if (code === "google_not_configured") {
     return `Google OAuth nuk është konfiguruar në server. Vendos GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në .env (lokalisht) ose te Environment Variables në Render, dhe regjistro redirect URI: ${origin}/auth/google/callback`;
@@ -3295,7 +3400,7 @@ function authErrorMessage(code) {
 
 function providerSetupInfo(provider) {
   const info = (authSession.providers && authSession.providers[provider]) || { configured: false, missing: [] };
-  const callback = info.redirectUri || `${window.location.origin}/auth/${provider}/callback`;
+  const callback = info.redirectUri || `${apiOrigin()}/auth/${provider}/callback`;
   if (provider === "google") {
     return {
       title: "Konfigurimi i Google Sign-In mungon",
@@ -3317,7 +3422,7 @@ function providerSetupInfo(provider) {
       title: "Apple Sign-In kërkon HTTPS",
       intro: "Kredencialet e Apple janë të pranishme, por redirect URI aktual nuk është HTTPS. Apple nuk pranon Return URL pa HTTPS dhe domain të verifikuar.",
       missing: [],
-      callback: `${window.location.origin.replace(/^http:/, "https:")}/auth/apple/callback (shembull)`,
+      callback: `${apiOrigin().replace(/^http:/, "https:")}/auth/apple/callback (shembull)`,
       callbackLabel: "Return URL që duhet të jetë HTTPS",
       steps: [
         "Vendos APPLE_REDIRECT_URI me URL-në HTTPS publike të aplikacionit, p.sh. https://<domain-i-yt>.onrender.com/auth/apple/callback.",
@@ -3434,8 +3539,11 @@ function startOAuth(provider) {
     showProviderSetupModal("apple");
     return;
   }
-  const returnTo = `${window.location.pathname || "/"}`;
-  window.location.href = `/auth/${provider}?returnTo=${encodeURIComponent(returnTo)}`;
+  const returnToPath = `${window.location.pathname || "/"}`;
+  const returnTo = API_IS_CROSS_ORIGIN
+    ? `${window.location.origin}${returnToPath}${window.location.search || ""}`
+    : returnToPath;
+  window.location.href = apiUrl(`/auth/${provider}?returnTo=${encodeURIComponent(returnTo)}`);
 }
 
 function providerLabel(provider) {
@@ -3512,7 +3620,7 @@ async function signOut() {
     return;
   }
   try {
-    await fetch("/auth/logout", { method: "POST", headers: { Accept: "application/json" } });
+    await apiFetch("/auth/logout", { method: "POST", headers: { Accept: "application/json" } });
   } catch {}
   authSession.user = null;
   dataScope = "";
@@ -3555,7 +3663,7 @@ function applyAuthScopeFromSession() {
 
 async function loadAuthSession() {
   try {
-    const response = await fetch("/api/auth/session", { headers: { Accept: "application/json" }, cache: "no-store" });
+    const response = await apiFetch("/api/auth/session", { headers: { Accept: "application/json" }, cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     authSession = {
@@ -4170,7 +4278,7 @@ async function deleteLocalAccountData() {
 
   if (wasSignedIn) {
     try {
-      await fetch("/auth/logout", { method: "POST", headers: { Accept: "application/json" } });
+      await apiFetch("/auth/logout", { method: "POST", headers: { Accept: "application/json" } });
     } catch {}
     authSession.user = null;
     dataScope = "";
