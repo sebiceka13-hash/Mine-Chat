@@ -3787,6 +3787,9 @@ function openAuthModal() {
   wrapper.appendChild(el("p", { class: "auth-sub", text: "Identifikohu për t'i lidhur bisedat me llogarinë tënde. Bisedat e vizitorit mbeten të ndara dhe nuk kalojnë automatikisht në llogari." }));
 
   const googleInfo = authSession.providers && authSession.providers.google;
+  const appleInfo = authSession.providers && authSession.providers.apple;
+  // Apple Sign-In is shown only when real Apple credentials are configured.
+  const appleReady = !!(appleInfo && appleInfo.configured);
   // Prefer the standard OAuth 2.0 Web Client redirect flow when both
   // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are configured on the server.
   const googleRedirectReady = !!(googleInfo && googleInfo.configured && googleInfo.redirectConfigured);
@@ -3799,15 +3802,20 @@ function openAuthModal() {
   googleButton.addEventListener("click", () => startOAuth("google"));
   if (googleGisReady) googleButton.hidden = true;
 
-  const appleButton = el("button", { type: "button", class: "provider-btn apple", id: "auth-apple" });
-  appleButton.innerHTML =
-    '<svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16.37 12.65c-.02-2.2 1.8-3.26 1.88-3.31-1.02-1.5-2.62-1.7-3.19-1.72-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.61 2.25 2.76 2.21 1.11-.04 1.53-.72 2.87-.72s1.72.72 2.89.7c1.19-.02 1.95-1.08 2.68-2.15.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.32-.89-2.34-3.55zM14.14 5.94c.61-.74 1.02-1.77.91-2.79-.88.04-1.94.59-2.57 1.33-.56.65-1.06 1.7-.93 2.7.98.08 1.98-.5 2.59-1.24z"/></svg>' +
-    '<span>Continue with Apple</span>';
-  appleButton.addEventListener("click", () => startOAuth("apple"));
-
   if (googleGisReady) wrapper.appendChild(googleSlot);
-  wrapper.append(googleButton, appleButton);
-  wrapper.appendChild(el("p", { class: "auth-note", text: "Mund të vazhdosh edhe si vizitor pa u identifikuar. Identifikimi bëhet vetëm me Google ose Apple OAuth; Bio Chat nuk ruan fjalëkalime." }));
+  wrapper.appendChild(googleButton);
+
+  if (appleReady) {
+    const appleButton = el("button", { type: "button", class: "provider-btn apple", id: "auth-apple" });
+    appleButton.innerHTML =
+      '<svg class="provider-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16.37 12.65c-.02-2.2 1.8-3.26 1.88-3.31-1.02-1.5-2.62-1.7-3.19-1.72-1.36-.14-2.65.8-3.34.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.61 2.25 2.76 2.21 1.11-.04 1.53-.72 2.87-.72s1.72.72 2.89.7c1.19-.02 1.95-1.08 2.68-2.15.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.32-.89-2.34-3.55zM14.14 5.94c.61-.74 1.02-1.77.91-2.79-.88.04-1.94.59-2.57 1.33-.56.65-1.06 1.7-.93 2.7.98.08 1.98-.5 2.59-1.24z"/></svg>' +
+      '<span>Continue with Apple</span>';
+    appleButton.addEventListener("click", () => startOAuth("apple"));
+    wrapper.appendChild(appleButton);
+  }
+
+  const signInProviders = appleReady ? "Google ose Apple" : "Google";
+  wrapper.appendChild(el("p", { class: "auth-note", text: `Mund të vazhdosh edhe si vizitor pa u identifikuar. Identifikimi bëhet vetëm me ${signInProviders} OAuth; Bio Chat nuk ruan fjalëkalime.` }));
 
   const links = el("div", { class: "auth-links" });
   const privacy = el("button", { type: "button", class: "link-btn", text: "Privacy Policy", onClick: () => openPolicyModal("privacy") });
