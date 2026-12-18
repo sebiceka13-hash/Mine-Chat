@@ -1,6 +1,23 @@
 ﻿/* =================================================
-   MINECHAT 2.0 — FRONTEND LOGIC
+   BIO CHAT — FRONTEND LOGIC
 ================================================== */
+
+const BIO_LOGO_SVG =
+  '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+  '<defs>' +
+  '<linearGradient id="bioLogoBubble" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#124534"/><stop offset=".55" stop-color="#08271c"/><stop offset="1" stop-color="#03110b"/></linearGradient>' +
+  '<linearGradient id="bioLogoRim" x1="6" y1="9" x2="58" y2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#87ffd0"/><stop offset=".5" stop-color="#2ee68f"/><stop offset="1" stop-color="#0a9e5c"/></linearGradient>' +
+  '<linearGradient id="bioLogoLeafBig" x1="30" y1="39" x2="49" y2="14" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0fae63"/><stop offset=".55" stop-color="#2ee68f"/><stop offset="1" stop-color="#8affca"/></linearGradient>' +
+  '<linearGradient id="bioLogoLeafSmall" x1="11" y1="23" x2="30" y2="39" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7dffc4"/><stop offset=".55" stop-color="#32e893"/><stop offset="1" stop-color="#0b9a58"/></linearGradient>' +
+  '</defs>' +
+  '<path d="M32 5.5c-15 0-27 10.2-27 22.8 0 6.3 3.3 12 8.7 15.9-.2 4.4-1.6 8.3-4.7 11.4 5.2-.5 9.7-2.1 13.3-4.7 3 .8 6.3 1.2 9.7 1.2 15 0 27-10.2 27-22.8S47 5.5 32 5.5Z" fill="url(#bioLogoBubble)" stroke="url(#bioLogoRim)" stroke-width="2.3" stroke-linejoin="round"/>' +
+  '<path d="M11.8 23.4C14.4 16.8 20.8 11.9 28.6 10.3" fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="1.6" stroke-linecap="round"/>' +
+  '<path d="M22.4 43.2c3.1-2.1 5.7-4.9 7.6-8.2" fill="none" stroke="#6dffc0" stroke-width="2.2" stroke-linecap="round"/>' +
+  '<path d="M28.8 38.4c.2-10.5 6.4-19.6 18.4-22 0 11-5.8 20.2-17 23.4-.8.2-1.4-.5-1.4-1.4Z" fill="url(#bioLogoLeafBig)"/>' +
+  '<path d="M31.4 37.4c4.2-6.4 8.8-12.9 14.8-19" fill="none" stroke="#053d28" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>' +
+  '<path d="M30.6 38.6c-9.8.8-16.9-4.4-18.4-14.8 9.8-.1 17.2 5.2 19.2 13.2.2 1-.1 1.5-.8 1.6Z" fill="url(#bioLogoLeafSmall)"/>' +
+  '<path d="M29.6 37.4c-5.3-2.8-10.2-7-14.6-12.2" fill="none" stroke="#053d28" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>' +
+  '</svg>';
 
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message");
@@ -22,8 +39,6 @@ const modalClose = document.getElementById("modal-close");
 const attachmentButton = document.getElementById("attach-button");
 const attachmentMenu = document.getElementById("attachment-menu");
 const micButton = document.getElementById("mic-button");
-const composerModeLabel = document.getElementById("composer-mode-label");
-const composerModeButton = document.getElementById("composer-mode");
 const imageModeButton = document.getElementById("image-mode-button");
 const sendIcon = document.getElementById("send-icon");
 const stopIcon = document.getElementById("stop-icon");
@@ -78,7 +93,8 @@ function normalizeApiBase(value) {
 
 // Backend origin. Empty string means "same origin that served this page" (default,
 // single Render Web Service). For split hosting, set window.MINECHAT_API_BASE in
-// config.js (or the minechat-api-base meta tag) to the public backend URL.
+// config.js (or the minechat-api-base meta tag) to the public Bio Chat backend URL.
+// Internal key names are kept unchanged for compatibility with existing deployments.
 const API_BASE = (() => {
   const meta = document.querySelector('meta[name="minechat-api-base"]');
   const configured =
@@ -113,10 +129,10 @@ function apiUrl(path) {
 
 function backendUnreachableMessage() {
   if (!/^https?:$/.test(window.location.protocol)) {
-    return "Faqja është hapur jashtë serverit të MineChat (si skedar lokal ose parapamje statike). Hape përmes serverit: http://localhost:3000 lokalisht ose URL-së së Render.";
+    return "Faqja është hapur jashtë serverit të Bio Chat (si skedar lokal ose parapamje statike). Hape përmes serverit: http://localhost:3000 lokalisht ose URL-së së Render.";
   }
   if (API_IS_CROSS_ORIGIN) {
-    return `Nuk mund të lidhem me serverin e MineChat në ${API_BASE}. Kontrollo që backend-i është duke punuar dhe që origjina ${window.location.origin} është lejuar në FRONTEND_ORIGIN të serverit.`;
+    return `Nuk mund të lidhem me serverin e Bio Chat në ${API_BASE}. Kontrollo që backend-i është duke punuar dhe që origjina ${window.location.origin} është lejuar në FRONTEND_ORIGIN të serverit.`;
   }
   return "Nuk mund të lidhem me serverin. Kontrollo lidhjen dhe provo përsëri.";
 }
@@ -135,7 +151,7 @@ async function apiFetch(path, options = {}) {
     return await fetch(target, requestOptions);
   } catch (error) {
     if (error?.name === "AbortError") throw error;
-    console.error(`[MineChat] Kërkesa dështoi: ${target}`, error);
+    console.error(`[Bio Chat] Kërkesa dështoi: ${target}`, error);
     const wrapped = new Error(backendUnreachableMessage());
     wrapped.isNetworkError = true;
     wrapped.cause = error;
@@ -235,6 +251,11 @@ let availableModels = [];
 let modelConfig = null;
 let modelsLoadError = "";
 let activeController = null;
+let activeTimeoutId = null;
+let activeTimedOut = false;
+const CHAT_REQUEST_TIMEOUT_MS = 150000;
+const IMAGE_REQUEST_TIMEOUT_MS = 210000;
+const STUDIO_REQUEST_TIMEOUT_MS = 210000;
 let pendingImage = null; // { dataUrl, mime, name }
 let pendingDocument = null; // { name, text, chars, truncated }
 let documentLoading = false;
@@ -319,12 +340,34 @@ function saveChats() {
     storageWarned = false;
     return true;
   } catch (error) {
-    console.error("LocalStorage error:", error.message);
-    if (!storageWarned) {
-      storageWarned = true;
-      showToast("Hapësira e ruajtjes lokale është plot. Biseda e fundit mund të mos ruhet pas rifreskimit.", "error", 4500);
+    try {
+      // Text-only fallback: if generated image data URLs filled localStorage,
+      // persist the conversation text without the huge image payloads instead
+      // of losing the entire chat history. Live UI keeps showing the images.
+      const compact = conversations.map((chat) => ({
+        ...chat,
+        messages: (chat.messages || []).map((message) => {
+          if (message && typeof message.imageUrl === "string" && /^data:/i.test(message.imageUrl)) {
+            return { ...message, imageUrl: "", imageOmitted: true };
+          }
+          return message;
+        })
+      }));
+      scopedSet("minechat_chats", JSON.stringify(compact));
+      console.error("LocalStorage error (saved text-only chat history):", error.message);
+      if (!storageWarned) {
+        storageWarned = true;
+        showToast("Imazhet e gjeneruara janë shumë të mëdha për ruajtje lokale; biseda u ruajt pa imazhe.", "info", 4500);
+      }
+      return true;
+    } catch (fallbackError) {
+      console.error("LocalStorage error:", fallbackError.message);
+      if (!storageWarned) {
+        storageWarned = true;
+        showToast("Hapësira e ruajtjes lokale është plot. Biseda e fundit mund të mos ruhet pas rifreskimit.", "error", 4500);
+      }
+      return false;
     }
-    return false;
   }
 }
 
@@ -374,7 +417,7 @@ function readFileAsDataURL(file) {
   });
 }
 
-function sanitizeFilename(name, fallback = "minechat") {
+function sanitizeFilename(name, fallback = "biochat") {
   const clean = String(name || fallback)
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "")
     .replace(/\s+/g, "-")
@@ -442,8 +485,18 @@ function setImageMode(next) {
 }
 
 function resizeInput() {
+  const maxHeight = window.innerWidth <= 780 ? 132 : 180;
   input.style.height = "auto";
-  input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
+  input.style.height = `${Math.min(input.scrollHeight, maxHeight)}px`;
+}
+
+function syncViewportHeight() {
+  const viewport = window.visualViewport;
+  const height = viewport ? viewport.height : window.innerHeight;
+  if (height > 0) {
+    document.documentElement.style.setProperty("--app-height", `${Math.round(height)}px`);
+  }
+  return height > 0 ? height : window.innerHeight;
 }
 
 function clearInput() {
@@ -998,18 +1051,11 @@ function appendDocumentNote(container, documentName) {
 
 function addMessage(role, content, options = {}) {
   const row = document.createElement("div");
-  row.className = `message ${role}${options.error ? " error" : ""}`;
+  row.className = `message ${role}${options.error ? " error" : ""}${options.loading ? " loading" : ""}`;
   if (options.stopped) row.classList.add("stopped");
 
   const shell = document.createElement("div");
   shell.className = "message-shell";
-
-  const label = document.createElement("div");
-  label.className = "message-label";
-  label.innerHTML = '<span class="message-label-dot"></span>';
-  const labelText = document.createElement("span");
-  labelText.textContent = role === "user" ? "Ti" : "MineChat";
-  label.appendChild(labelText);
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
@@ -1017,9 +1063,12 @@ function addMessage(role, content, options = {}) {
   if (options.loading) {
     const loading = document.createElement("div");
     loading.className = "loading-indicator";
-    const loadingText = options.loadingText || "MineChat po mendon...";
-    loading.innerHTML =
-      `<span class="loading-dots"><span></span><span></span><span></span></span><span>${escapeHtml(loadingText)}</span>`;
+    loading.setAttribute("role", "status");
+    loading.setAttribute("aria-label", options.loadingText || "Duke menduar...");
+    const dot = document.createElement("span");
+    dot.className = "thinking-dot";
+    dot.setAttribute("aria-hidden", "true");
+    loading.appendChild(dot);
     bubble.appendChild(loading);
   } else if (options.imageUrl) {
     const wrap = document.createElement("div");
@@ -1030,12 +1079,34 @@ function addMessage(role, content, options = {}) {
     img.className = "generated-image";
     img.loading = "lazy";
     wrap.appendChild(img);
+    const loadError = document.createElement("div");
+    loadError.className = "image-caption image-load-error";
+    loadError.setAttribute("role", "alert");
+    loadError.hidden = true;
+    loadError.textContent = "Imazhi nuk mund të shfaqet. Provo ta rigjenerosh ose hape në Image Studio.";
+    img.addEventListener("error", () => {
+      img.hidden = true;
+      loadError.hidden = false;
+    });
     if (content) {
       const cap = document.createElement("div");
       cap.className = "image-caption";
       cap.textContent = content;
       wrap.appendChild(cap);
     }
+    wrap.appendChild(loadError);
+    bubble.appendChild(wrap);
+    appendDocumentNote(bubble, options.documentName);
+  } else if (options.imageOmitted) {
+    const wrap = document.createElement("div");
+    wrap.className = "generated-image-wrap";
+    const cap = document.createElement("div");
+    cap.className = "image-caption";
+    cap.textContent = content || "Imazh i gjeneruar";
+    const note = document.createElement("div");
+    note.className = "image-caption image-load-error";
+    note.textContent = "Imazhi i gjeneruar nuk u ruajt në historikun lokal për shkak të hapësirës. Gjeneroje përsëri për ta shkarkuar.";
+    wrap.append(cap, note);
     bubble.appendChild(wrap);
     appendDocumentNote(bubble, options.documentName);
   } else if (role === "user") {
@@ -1108,7 +1179,7 @@ function addMessage(role, content, options = {}) {
     }
 
     if (options.imageUrl) {
-      const baseName = sanitizeFilename(options.imagePrompt || "minechat-image");
+      const baseName = sanitizeFilename(options.imagePrompt || "biochat-image");
       actions.appendChild(
         createActionButton({
           label: "Shkarko",
@@ -1130,7 +1201,11 @@ function addMessage(role, content, options = {}) {
     }
   }
 
-  shell.append(label, bubble, actions);
+  if (actions.childElementCount) {
+    shell.append(bubble, actions);
+  } else {
+    shell.append(bubble);
+  }
   row.appendChild(shell);
   messagesBox.appendChild(row);
   scrollToBottom(options.forceScroll !== false);
@@ -1151,6 +1226,7 @@ function appendMessageElement(message, chat, index, extra = {}) {
     stopped: message.stopped === true,
     plain: role === "user",
     imageUrl,
+    imageOmitted: message.imageOmitted === true,
     imagePrompt: message.imagePrompt || "",
     userImageUrl: extra.liveUserImageUrl || "",
     userImageNote: imageAttached ? (message.imageName || "Imazh i dërguar") : "",
@@ -1252,13 +1328,17 @@ function precheckChatConfig(mode) {
   if (!modelConfig) return modelsLoadError || "";
   const info = availableModels.find((model) => model.id === mode);
   if (mode && info?.configured) return "";
-  return "Asnjë model nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe modelet (FAST_MODEL, THINKING_MODEL, PRO_MODEL ose OPENAI_MODEL) në .env lokalisht ose te Environment Variables në Render.";
+  return (
+    info?.reason ||
+    availableModels.find((model) => model.reason)?.reason ||
+    "Asnjë model nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe modelet (FAST_MODEL, THINKING_MODEL, PRO_MODEL ose OPENAI_MODEL) në .env lokalisht ose te Environment Variables në Render."
+  );
 }
 
 function precheckImageConfig() {
   if (!modelConfig) return modelsLoadError || "";
   if (modelConfig.image && !modelConfig.image.configured) {
-    return "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Environment Variables në Render.";
+    return modelConfig.image.reason || "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Environment Variables në Render.";
   }
   return "";
 }
@@ -1267,7 +1347,7 @@ function friendlyError(error) {
   if (error?.isNetworkError) return error.message || backendUnreachableMessage();
   if (error?.name === "TypeError") {
     const detail = String(error?.message || "");
-    console.error("[MineChat] Gabim TypeError:", error);
+    console.error("[Bio Chat] Gabim TypeError:", error);
     if (/fetch|network|load failed/i.test(detail)) return backendUnreachableMessage();
     return detail || backendUnreachableMessage();
   }
@@ -1280,12 +1360,35 @@ function stopGeneration() {
   }
 }
 
+function armRequestTimeout(timeoutMs) {
+  disarmRequestTimeout();
+  activeTimedOut = false;
+  activeTimeoutId = setTimeout(() => {
+    activeTimedOut = true;
+    if (activeController) {
+      try { activeController.abort(); } catch {}
+    }
+  }, timeoutMs);
+}
+
+function disarmRequestTimeout() {
+  if (activeTimeoutId) {
+    clearTimeout(activeTimeoutId);
+    activeTimeoutId = null;
+  }
+}
+
+function timeoutMessage() {
+  return "Kërkesa zgjati shumë dhe u ndërpre. Provo përsëri.";
+}
+
 async function requestAssistantReply(chat, options = {}) {
   if (!chat) return;
   busy = true;
   syncSendState();
-  const loadingRow = appendLoadingRow(options.loadingText || "MineChat po mendon...");
+  const loadingRow = appendLoadingRow(options.loadingText || "Duke menduar...");
   activeController = new AbortController();
+  armRequestTimeout(CHAT_REQUEST_TIMEOUT_MS);
 
   try {
     // /api/models may have failed transiently (e.g. server cold start). Retry once
@@ -1295,8 +1398,16 @@ async function requestAssistantReply(chat, options = {}) {
     const precheck = precheckChatConfig(mode);
     if (precheck) throw new Error(precheck);
 
+    // Send the real conversation history, excluding local error/stop notices and
+    // image-placeholder notes that are not actual assistant answers.
+    const historyForApi = chat.messages
+      .filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string" && m.content.trim())
+      .filter((m) => !(m.role === "assistant" && (m.error === true || m.stopped === true || m.imageOmitted === true)))
+      .map((m) => ({ role: m.role, content: m.content }));
+    if (!historyForApi.length) throw new Error("Mesazhi mungon.");
+
     const payload = {
-      messages: chat.messages.map((m) => ({ role: m.role, content: m.content })),
+      messages: historyForApi,
       mode,
       language: prefs.language,
       responseStyle
@@ -1347,18 +1458,23 @@ async function requestAssistantReply(chat, options = {}) {
     appendMessageElement(message, chat, chat.messages.length - 1);
     saveChats();
     scrollToBottom(true);
-    notifyIfHidden("MineChat", "Përgjigjja është gati.");
+    notifyIfHidden("Bio Chat", "Përgjigjja është gati.");
   } catch (error) {
     loadingRow.remove();
     const aborted = error?.name === "AbortError" || activeController?.signal?.aborted;
-    const message = aborted
-      ? { role: "assistant", content: "Përgjigjja u ndalua.", stopped: true }
-      : { role: "assistant", content: `Gabim: ${friendlyError(error)}`, error: true };
+    const timedOut = aborted && activeTimedOut;
+    const message = timedOut
+      ? { role: "assistant", content: `Gabim: ${timeoutMessage()}`, error: true }
+      : aborted
+        ? { role: "assistant", content: "Përgjigjja u ndalua.", stopped: true }
+        : { role: "assistant", content: `Gabim: ${friendlyError(error)}`, error: true };
     chat.messages.push(message);
     appendMessageElement(message, chat, chat.messages.length - 1);
     saveChats();
     scrollToBottom(true);
   } finally {
+    disarmRequestTimeout();
+    activeTimedOut = false;
     activeController = null;
     busy = false;
     syncSendState();
@@ -1400,10 +1516,10 @@ async function sendMessage(text, attachedImage = null, attachedDocument = null) 
   scrollToBottom(true);
 
   const loadingText = attachedDocument
-    ? "MineChat po analizon dokumentin..."
+    ? "Duke analizuar dokumentin..."
     : attachedImage
-      ? "MineChat po analizon imazhin..."
-      : "MineChat po mendon...";
+      ? "Duke analizuar imazhin..."
+      : "Duke menduar...";
   await requestAssistantReply(chat, {
     image: attachedImage,
     document: attachedDocument,
@@ -1438,6 +1554,7 @@ async function requestImageGeneration(chat, prompt, loadingText = "Po gjeneroj i
   syncSendState();
   const loadingRow = appendLoadingRow(loadingText);
   activeController = new AbortController();
+  armRequestTimeout(IMAGE_REQUEST_TIMEOUT_MS);
 
   try {
     if (!modelConfig) await loadModels();
@@ -1454,18 +1571,23 @@ async function requestImageGeneration(chat, prompt, loadingText = "Po gjeneroj i
     addImageHistory({ prompt, url: data.url, size: size || "1024x1024", revisedPrompt: data.revisedPrompt || "" });
     saveChats();
     scrollToBottom(true);
-    notifyIfHidden("MineChat", "Imazhi u gjenerua.");
+    notifyIfHidden("Bio Chat", "Imazhi u gjenerua.");
   } catch (error) {
     loadingRow.remove();
     const aborted = error?.name === "AbortError" || activeController?.signal?.aborted;
-    const message = aborted
-      ? { role: "assistant", content: "Gjenerimi i imazhit u ndalua.", stopped: true }
-      : { role: "assistant", content: `Gabim: ${friendlyError(error)}`, error: true };
+    const timedOut = aborted && activeTimedOut;
+    const message = timedOut
+      ? { role: "assistant", content: `Gabim: ${timeoutMessage()}`, error: true }
+      : aborted
+        ? { role: "assistant", content: "Gjenerimi i imazhit u ndalua.", stopped: true }
+        : { role: "assistant", content: `Gabim: ${friendlyError(error)}`, error: true };
     chat.messages.push(message);
     appendMessageElement(message, chat, chat.messages.length - 1);
     saveChats();
     scrollToBottom(true);
   } finally {
+    disarmRequestTimeout();
+    activeTimedOut = false;
     activeController = null;
     busy = false;
     syncSendState();
@@ -1509,14 +1631,14 @@ function regenerateResponse() {
 
   chat.messages.pop();
   renderCurrentChat();
-  requestAssistantReply(chat, { loadingText: "MineChat po rigjeneron..." });
+  requestAssistantReply(chat, { loadingText: "Duke rigjeneruar..." });
 }
 
 
 /* ---------- IMAGE API + STUDIO ---------- */
 
 async function callImageApi(prompt, size, signal) {
-  const body = { prompt };
+  const body = { prompt, mode: "image" };
   if (size) body.size = size;
   const response = await apiFetch("/api/image", {
     method: "POST",
@@ -1563,13 +1685,34 @@ function addImageHistory({ prompt, url, size, revisedPrompt }) {
   return entry;
 }
 
-async function downloadImage(url, filename = "minechat-image.png") {
+function imageExtensionFor(url, mime) {
+  const cleanMime = String(mime || "").toLowerCase();
+  if (cleanMime.includes("png")) return "png";
+  if (cleanMime.includes("jpeg") || cleanMime.includes("jpg")) return "jpg";
+  if (cleanMime.includes("webp")) return "webp";
+  const dataMatch = String(url || "").match(/^data:image\/([a-z0-9.+-]+)[;,]/i);
+  if (dataMatch) {
+    const sub = dataMatch[1].toLowerCase();
+    if (sub === "jpeg" || sub === "jpg") return "jpg";
+    if (["png", "webp", "gif"].includes(sub)) return sub;
+  }
+  const pathMatch = String(url || "").split(/[?#]/)[0].match(/\.(png|jpe?g|webp)$/i);
+  if (pathMatch) return pathMatch[1].toLowerCase() === "jpeg" ? "jpg" : pathMatch[1].toLowerCase();
+  return "png";
+}
+
+function withImageExtension(filename, url, mime) {
+  const base = String(filename || "biochat-image").replace(/\.[a-z0-9]+$/i, "") || "biochat-image";
+  return `${base}.${imageExtensionFor(url, mime)}`;
+}
+
+async function downloadImage(url, filename = "biochat-image.png") {
   if (!url) return;
   try {
     if (/^(data|blob):/i.test(url)) {
       const link = document.createElement("a");
       link.href = url;
-      link.download = filename;
+      link.download = withImageExtension(filename, url);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1585,7 +1728,7 @@ async function downloadImage(url, filename = "minechat-image.png") {
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = objectUrl;
-      link.download = filename;
+      link.download = withImageExtension(filename, url, blob.type);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1663,6 +1806,12 @@ function updateStudioResult() {
   img.src = result.url;
   img.alt = result.prompt || "Imazh i gjeneruar";
   img.className = "studio-image";
+  img.addEventListener("error", () => {
+    if (!studio || studio.result !== result) return;
+    studio.result = null;
+    studio.error = "Imazhi i gjeneruar nuk mund të shfaqet. Provo ta gjenerosh përsëri.";
+    updateStudioResult();
+  });
   card.appendChild(img);
 
   const meta = document.createElement("div");
@@ -1688,7 +1837,7 @@ function updateStudioResult() {
       iconSvg: ICONS.download,
       title: "Shkarko imazhin",
       className: "studio-action",
-      onClick: () => downloadImage(result.url, `${sanitizeFilename(result.prompt || "minechat-image")}.png`)
+      onClick: () => downloadImage(result.url, `${sanitizeFilename(result.prompt || "biochat-image")}.png`)
     })
   );
   actions.appendChild(
@@ -1775,7 +1924,7 @@ function renderStudioHistory() {
     download.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 21h14"/></svg>';
     download.onclick = (event) => {
       event.stopPropagation();
-      downloadImage(entry.url, `${sanitizeFilename(entry.prompt || "minechat-image")}.png`);
+      downloadImage(entry.url, `${sanitizeFilename(entry.prompt || "biochat-image")}.png`);
     };
 
     item.append(thumb, prompt, download);
@@ -1811,6 +1960,11 @@ async function studioGenerate(promptOverride, sizeOverride) {
 
   const controller = new AbortController();
   studio.abort = controller;
+  let studioTimedOut = false;
+  const studioTimeoutId = setTimeout(() => {
+    studioTimedOut = true;
+    try { controller.abort(); } catch {}
+  }, STUDIO_REQUEST_TIMEOUT_MS);
   updateStudioResult();
 
   try {
@@ -1827,13 +1981,23 @@ async function studioGenerate(promptOverride, sizeOverride) {
     renderStudioHistory();
     showToast("Imazhi u gjenerua.", "success");
   } catch (error) {
+    clearTimeout(studioTimeoutId);
     if (!studio || studio.abort !== controller) return;
     studio.generating = false;
     studio.abort = null;
+    if (studioTimedOut) {
+      studio.error = `${timeoutMessage()} Provo përsëri.`;
+      studio.result = null;
+      updateStudioResult();
+      showToast(studio.error, "error");
+      return;
+    }
     if (error?.name === "AbortError" || controller.signal.aborted) return;
     studio.error = friendlyError(error);
     studio.result = null;
     updateStudioResult();
+  } finally {
+    clearTimeout(studioTimeoutId);
   }
 }
 
@@ -1944,10 +2108,10 @@ function openImageStudio(promptPreset = "") {
 /* ---------- SHARE / EXPORT ---------- */
 
 function chatToMarkdown(chat) {
-  const lines = [`# ${chat.title || "Bisedë MineChat"}`, ""];
+  const lines = [`# ${chat.title || "Bisedë Bio Chat"}`, ""];
   chat.messages.forEach((message) => {
     if (!message || typeof message.content !== "string") return;
-    lines.push(message.role === "user" ? "## Ti" : "## MineChat");
+    lines.push(message.role === "user" ? "## Ti" : "## Bio Chat");
     if (message.documentAttached) lines.push(`> Dokument i bashkangjitur: ${message.documentName || "dokument"}`);
     if (message.imageAttached && !message.imageUrl) lines.push(`> Imazh i bashkangjitur: ${message.imageName || "imazh"}`);
     if (message.imageUrl) lines.push(`![${String(message.imagePrompt || "Imazh").replace(/[\[\]]/g, "")}](${message.imageUrl})`);
@@ -2475,19 +2639,6 @@ function syncModeSwitch() {
 
 function syncComposerMode() {
   syncModeSwitch();
-  if (!composerModeLabel) return;
-  const mode = modelSelector.value;
-  const model = availableModels.find((item) => item.id === mode);
-  if (model && model.configured) {
-    composerModeLabel.textContent = model.label;
-    composerModeButton.title = `Model: ${model.model || model.label} • Vision: ${model.vision ? "po" : "jo"} • Web: ${model.webSearch ? "po" : "jo"}`;
-    composerModeButton.setAttribute("aria-label", `Modeli: ${model.label}. Kliko për të ndryshuar.`);
-  } else {
-    composerModeLabel.textContent = "Pa model";
-    const reason = modelSelector.title || "Asnjë model nuk është konfiguruar.";
-    composerModeButton.title = reason;
-    composerModeButton.setAttribute("aria-label", `Pa model të konfiguruar. ${reason}`);
-  }
 }
 
 function rebuildModelSelector() {
@@ -2578,7 +2729,7 @@ async function loadModels() {
     try {
       data = await response.json();
     } catch {
-      throw new Error("Përgjigjja e /api/models nuk është JSON. Hape faqen nga serveri i MineChat (Express), jo nga një host statik ose skedar lokal.");
+      throw new Error("Përgjigjja e /api/models nuk është JSON. Hape faqen nga serveri i Bio Chat (Express), jo nga një host statik ose skedar lokal.");
     }
     modelConfig = data;
     availableModels = Array.isArray(modelConfig.models) ? modelConfig.models : [];
@@ -2587,7 +2738,7 @@ async function loadModels() {
     modelConfig = null;
     availableModels = [];
     modelsLoadError = error?.message || backendUnreachableMessage();
-    console.error("[MineChat] /api/models dështoi:", error);
+    console.error("[Bio Chat] /api/models dështoi:", error);
   }
 
   rebuildModelSelector();
@@ -2672,7 +2823,7 @@ async function selectChatMode(mode) {
   if (busy) return;
   if (!modelConfig) await loadModels();
   const model = availableModels.find((item) => item.id === mode);
-  const modeName = mode === "thinking" ? "Think (Mine Thinking)" : "Chat (Mine Fast)";
+  const modeName = mode === "thinking" ? "Think" : "Chat";
   if (!model || !model.configured) {
     const envName = mode === "thinking" ? "THINKING_MODEL" : "FAST_MODEL";
     const reason = !modelConfig
@@ -3038,7 +3189,7 @@ function setupSpeechRecognition() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) {
     recognition = null;
-    micButton.hidden = true;
+    micButton.hidden = false;
     micButton.classList.add("unsupported");
     micButton.title = "Diktimi i zërit nuk mbështetet në këtë shfletues";
     return;
@@ -3091,7 +3242,9 @@ function setupSpeechRecognition() {
     };
   } catch {
     recognition = null;
+    micButton.hidden = false;
     micButton.classList.add("unsupported");
+    micButton.title = "Diktimi i zërit nuk mbështetet në këtë shfletues";
   }
 }
 
@@ -3378,19 +3531,19 @@ function authErrorMessage(code) {
   const origin = apiOrigin();
   if (AUTH_ERROR_TEXT[code]) return AUTH_ERROR_TEXT[code];
   if (code === "google_not_configured") {
-    return `Google OAuth nuk është konfiguruar në server. Vendos GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në .env (lokalisht) ose te Environment Variables në Render, dhe regjistro redirect URI: ${origin}/auth/google/callback`;
+    return `Google Sign-In nuk është konfiguruar në server. Vendos GOOGLE_CLIENT_ID në .env (lokalisht) ose te Environment Variables në Render dhe shto origjinën ${window.location.origin} te Authorized JavaScript origins në Google Cloud Console.`;
   }
   if (code === "apple_not_configured") {
     return `Apple OAuth nuk është konfiguruar në server. Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY në .env (lokalisht) ose te Environment Variables në Render, dhe regjistro Return URL: ${origin}/auth/apple/callback`;
   }
   if (code === "apple_https_required") {
-    return "Apple Sign-In kërkon një Redirect URI HTTPS publik (p.sh. domain-in e Render). Vendos APPLE_REDIRECT_URI me https://... dhe regjistroje te Apple Developer → Services ID → Return URLs.";
+    return "Apple Sign-In kërkon një Redirect URI HTTPS publik (p.sh. https://mine-chat-otya.onrender.com/auth/apple/callback). Hape aplikacionin përmes URL-së HTTPS publike, jo http://localhost.";
   }
   if (code === "apple_key_invalid") {
     return "APPLE_PRIVATE_KEY nuk mund të lexohet si çelës privat .p8. Kontrollo që çelësi të jetë i plotë në .env / Render Environment Variables.";
   }
   if (code === "google_failed") {
-    return "Identifikimi me Google dështoi në server. Kontrollo GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET dhe redirect URI në Google Cloud Console, pastaj provo përsëri.";
+    return `Identifikimi me Google dështoi në server. Kontrollo GOOGLE_CLIENT_ID dhe që origjina ${window.location.origin} është te Authorized JavaScript origins në Google Cloud Console, pastaj provo përsëri.`;
   }
   if (code === "apple_failed") {
     return "Identifikimi me Apple dështoi në server. Kontrollo Service ID, Team ID, Key ID, çelësin .p8 dhe Return URL në Apple Developer, pastaj provo përsëri.";
@@ -3401,20 +3554,22 @@ function authErrorMessage(code) {
 function providerSetupInfo(provider) {
   const info = (authSession.providers && authSession.providers[provider]) || { configured: false, missing: [] };
   const callback = info.redirectUri || `${apiOrigin()}/auth/${provider}/callback`;
+  let callbackHost = "";
+  try { callbackHost = new URL(callback).host; } catch {}
   if (provider === "google") {
     return {
       title: "Konfigurimi i Google Sign-In mungon",
-      intro: "Identifikimi me Google është OAuth 2.0 i vërtetë dhe kërkon kredenciale në server. Nuk shfaqet asnjë hyrje e simuluar.",
-      missing: info.missing && info.missing.length ? info.missing : ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
-      callback,
-      callbackLabel: "Authorized redirect URI",
+      intro: "Identifikimi me Google përdor Google Identity Services (i njëjti popup flow si Mine Chat i vjetër) dhe kërkon vetëm GOOGLE_CLIENT_ID në server. Nuk shfaqet asnjë hyrje e simuluar.",
+      missing: info.missing && info.missing.length ? info.missing : ["GOOGLE_CLIENT_ID"],
+      callback: window.location.origin,
+      callbackLabel: "Authorized JavaScript origin",
       steps: [
-        "Hap Google Cloud Console → APIs & Services → Credentials dhe krijo një OAuth client ID të tipit Web application.",
-        "Shto Authorized redirect URI të saktë si më poshtë (skema, domain-i dhe porta duhet të përputhen saktësisht).",
-        "Vendos GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në .env lokalisht ose te Environment Variables në Render (mos i vendos në kod ose në frontend).",
-        "Rinis serverin lokalisht ose ribëj deploy në Render, pastaj kliko përsëri \"Continue with Google\"."
+        "Hap Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client IDs (Web application). Mund të përdorësh të njëjtin Client ID si Mine Chat i vjetër.",
+        `Te Authorized JavaScript origins shto saktësisht origjinën më poshtë (pa / në fund, me skemën dhe portën e saktë). Për Render: https://mine-chat-otya.onrender.com; lokalisht: http://localhost:3000.`,
+        "Vendos GOOGLE_CLIENT_ID në .env lokalisht ose te Environment Variables në Render (mos vendos asnjë sekret në frontend).",
+        "Rinis serverin lokalisht ose ribëj deploy në Render, pastaj kliko \"Continue with Google\"."
       ],
-      note: "Në Render, hapi \"Authorized redirect URI\" përdor automatikisht https://<domain-i-yt>.onrender.com/auth/google/callback nëse GOOGLE_REDIRECT_URI nuk është vendosur."
+      note: "Google Identity Services nuk kërkon GOOGLE_CLIENT_SECRET dhe nuk hap /auth/google/callback. Nëse Client ID vjen nga Mine Chat i vjetër, shto edhe origjinën aktuale te Authorized JavaScript origins; përndryshe Google kthen origin_mismatch."
     };
   }
   if (provider === "apple" && info.configured && info.httpsRequired) {
@@ -3425,12 +3580,12 @@ function providerSetupInfo(provider) {
       callback: `${apiOrigin().replace(/^http:/, "https:")}/auth/apple/callback (shembull)`,
       callbackLabel: "Return URL që duhet të jetë HTTPS",
       steps: [
-        "Vendos APPLE_REDIRECT_URI me URL-në HTTPS publike të aplikacionit, p.sh. https://<domain-i-yt>.onrender.com/auth/apple/callback.",
+        "Hap aplikacionin përmes URL-së HTTPS publike (p.sh. https://mine-chat-otya.onrender.com), jo përmes http://localhost.",
         "Regjistro të njëjtin URL te Apple Developer → Certificates, Identifiers & Profiles → Services ID → Sign in with Apple → Return URLs.",
         "Verifiko domain-in te Apple Developer → Services ID → Domains and Subdomains.",
         "Rinis serverin ose ribëj deploy në Render dhe provo përsëri."
       ],
-      note: "Apple nuk lejon identifikim me http://localhost. Për testim lokal përdor tunel HTTPS ose testojeni në Render."
+      note: "Apple nuk lejon identifikim me http://localhost. Përdor URL-në HTTPS publike të Render-it ose një domain të lidhur me shërbimin."
     };
   }
   return {
@@ -3440,13 +3595,13 @@ function providerSetupInfo(provider) {
     callback,
     callbackLabel: "Return URL",
     steps: [
-      "Në Apple Developer krijo një Services ID (p.sh. com.domain.minechat) dhe aktivizo \"Sign in with Apple\".",
-      "Regjistro Return URL të saktë si më poshtë dhe verifiko domain-in (Apple kërkon HTTPS publik).",
+      `Në Apple Developer → Identifiers → Services ID: aktivizo "Sign in with Apple", shto domain-in (${callbackHost || "domain-in publik të aplikacionit"}) dhe regjistro Return URL të saktë si më poshtë.`,
+      "Verifiko domain-in te Apple Developer → Services ID → Domains and Subdomains. Shkarko file-in apple-developer-domain-association.txt dhe vendose te public/apple-developer-domain-association.txt në projekt (ose vendos përmbajtjen te APPLE_DOMAIN_ASSOCIATION në Render).",
       "Krijo një Key (.p8) me \"Sign in with Apple\" dhe shëno Key ID; shkarko çelësin një herë.",
       "Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY (përmbajtja e .p8) në .env lokalisht ose te Environment Variables në Render.",
-      "Nëse domain-i është Render, vendos opsionalisht APPLE_REDIRECT_URI=https://<domain-i-yt>.onrender.com/auth/apple/callback, pastaj ribëj deploy."
+      "Në production Return URL ndjek hostin që hap aplikacionin (në Render: https://mine-chat-otya.onrender.com/auth/apple/callback). Mos vendos APPLE_REDIRECT_URI me host tjetër; nëse e vendos, duhet të përputhet me hostin aktual."
     ],
-    note: "APPLE_PRIVATE_KEY duhet të jetë çelësi .p8 i plotë (me -----BEGIN PRIVATE KEY----- dhe -----END PRIVATE KEY-----). Në Render mund të ruhet me rreshta të shpëtuar \\n."
+    note: "APPLE_PRIVATE_KEY duhet të jetë çelësi .p8 i plotë (me -----BEGIN PRIVATE KEY----- dhe -----END PRIVATE KEY-----). Në Render mund të ruhet me rreshta të shpëtuar \\n. Apple nuk lejon http://localhost për Return URL."
   };
 }
 
@@ -3486,21 +3641,151 @@ function showProviderSetupModal(provider) {
   });
 }
 
+const GOOGLE_GIS_SCRIPT_URL = "https://accounts.google.com/gsi/client?hl=en";
+let googleGisLoadPromise = null;
+let googleGisClientId = "";
+let googleCredentialPending = false;
+
+function loadGoogleIdentityScript() {
+  if (window.google?.accounts?.id) return Promise.resolve(true);
+  if (googleGisLoadPromise) return googleGisLoadPromise;
+  googleGisLoadPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      if (!ok) googleGisLoadPromise = null;
+      resolve(ok);
+    };
+    const script = document.createElement("script");
+    // hl=en keeps Google's button in English ("Sign in with Google") even
+    // when the browser is set to another language.
+    script.src = GOOGLE_GIS_SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => finish(!!window.google?.accounts?.id);
+    script.onerror = () => finish(false);
+    setTimeout(() => finish(false), 10000);
+    document.head.appendChild(script);
+  });
+  return googleGisLoadPromise;
+}
+
+function ensureGoogleIdentity(clientId) {
+  if (!clientId || !window.google?.accounts?.id) return false;
+  if (googleGisClientId !== clientId) {
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: (response) => handleGoogleCredential(response),
+      ux_mode: "popup",
+      itp_support: true
+    });
+    googleGisClientId = clientId;
+  }
+  return true;
+}
+
+async function handleGoogleCredential(response) {
+  const credential = response && response.credential;
+  if (!credential) {
+    showToast("Google nuk ktheu një kredencial të vlefshëm. Provo përsëri.", "error", 3600);
+    return;
+  }
+  if (googleCredentialPending) return;
+  googleCredentialPending = true;
+  try {
+    const res = await apiFetch("/api/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ credential })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 503 || data.error === "google_not_configured") {
+        closeModal();
+        showProviderSetupModal("google");
+      } else {
+        showToast("Identifikimi me Google dështoi. Provo përsëri.", "error", 3800);
+      }
+      return;
+    }
+    closeModal();
+    await loadAuthSession();
+    if (authSession.user) {
+      showToast(`U identifikove si ${displayNameFor(authSession.user)}.`, "success", 3200);
+    } else {
+      showToast("Identifikimi u kthye nga Google, por sesioni nuk u ruajt në këtë shfletues. Kontrollo cookies dhe provo përsëri.", "error", 4200);
+    }
+  } catch (error) {
+    console.error("[Bio Chat] Google sign-in failed", error);
+    showToast(error?.isNetworkError ? error.message : "Identifikimi me Google dështoi. Provo përsëri.", "error", 3800);
+  } finally {
+    googleCredentialPending = false;
+  }
+}
+
+async function setupGoogleGisButton(slot, fallbackButton, info) {
+  if (!slot || !info || !info.configured || !info.clientId) return;
+  const loaded = await loadGoogleIdentityScript();
+  if (!slot.isConnected) return;
+  if (!loaded || !ensureGoogleIdentity(info.clientId)) {
+    // Keep the styled fallback button usable; its click retries GIS and only
+    // falls back to /auth/google when GOOGLE_CLIENT_SECRET is configured.
+    slot.hidden = true;
+    fallbackButton.hidden = false;
+    return;
+  }
+  fallbackButton.hidden = true;
+  const render = () => {
+    if (!slot.isConnected || !window.google?.accounts?.id) return;
+    const panel = slot.parentElement;
+    const available = Math.floor(slot.clientWidth || panel?.clientWidth || 300);
+    const width = Math.max(200, Math.min(320, available));
+    if (slot.dataset.gwidth === String(width) && slot.childElementCount) return;
+    slot.replaceChildren();
+    slot.dataset.gwidth = String(width);
+    window.google.accounts.id.renderButton(slot, {
+      theme: "outline",
+      size: "large",
+      shape: "rectangular",
+      text: "signin_with",
+      locale: "en",
+      width
+    });
+  };
+  slot._renderGoogleGis = render;
+  render();
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver(() => {
+      if (!slot.isConnected) {
+        observer.disconnect();
+        return;
+      }
+      render();
+    });
+    observer.observe(slot.parentElement || slot);
+  }
+}
+
 function openAuthModal() {
   if (window.innerWidth <= 780) closeSidebar();
   const wrapper = el("div", { class: "auth-panel" });
 
   const logo = el("div", { class: "auth-logo", "aria-hidden": "true" });
-  logo.innerHTML =
-    '<span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="m19 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z"/></svg></span>';
+  logo.innerHTML = `<span class="brand-mark">${BIO_LOGO_SVG}</span><span class="auth-logo-name">Bio Chat</span>`;
   wrapper.appendChild(logo);
   wrapper.appendChild(el("p", { class: "auth-sub", text: "Identifikohu për t'i lidhur bisedat me llogarinë tënde. Bisedat e vizitorit mbeten të ndara dhe nuk kalojnë automatikisht në llogari." }));
 
+  const googleInfo = authSession.providers && authSession.providers.google;
+  const googleGisReady = !!(googleInfo && googleInfo.configured && googleInfo.clientId);
+  const googleSlot = el("div", { class: "provider-gis-slot", id: "auth-google-slot" });
   const googleButton = el("button", { type: "button", class: "provider-btn google", id: "auth-google" });
   googleButton.innerHTML =
     '<svg class="provider-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>' +
     '<span>Continue with Google</span>';
   googleButton.addEventListener("click", () => startOAuth("google"));
+  if (googleGisReady) googleButton.hidden = true;
 
   const appleButton = el("button", { type: "button", class: "provider-btn apple", id: "auth-apple" });
   appleButton.innerHTML =
@@ -3508,8 +3793,9 @@ function openAuthModal() {
     '<span>Continue with Apple</span>';
   appleButton.addEventListener("click", () => startOAuth("apple"));
 
+  if (googleGisReady) wrapper.appendChild(googleSlot);
   wrapper.append(googleButton, appleButton);
-  wrapper.appendChild(el("p", { class: "auth-note", text: "Mund të vazhdosh edhe si vizitor pa u identifikuar. Identifikimi bëhet vetëm me Google ose Apple OAuth; MineChat nuk ruan fjalëkalime." }));
+  wrapper.appendChild(el("p", { class: "auth-note", text: "Mund të vazhdosh edhe si vizitor pa u identifikuar. Identifikimi bëhet vetëm me Google ose Apple OAuth; Bio Chat nuk ruan fjalëkalime." }));
 
   const links = el("div", { class: "auth-links" });
   const privacy = el("button", { type: "button", class: "link-btn", text: "Privacy Policy", onClick: () => openPolicyModal("privacy") });
@@ -3518,14 +3804,16 @@ function openAuthModal() {
   wrapper.appendChild(links);
 
   openModal({
-    title: "Welcome to MineChat",
+    title: "Welcome to Bio Chat",
     content: wrapper,
     size: "auth",
     actions: [{ label: "Close", onClick: closeModal }]
   });
+  if (googleGisReady) void setupGoogleGisButton(googleSlot, googleButton, googleInfo);
 }
 
-function startOAuth(provider) {
+async function startOAuth(provider) {
+  if (!authSession.loaded) await loadAuthSession();
   const info = authSession.providers && authSession.providers[provider];
   if (!authSession.loaded || !info) {
     showToast("Konfigurimi i identifikimit nuk u lexua nga serveri. Provo përsëri pas pak.", "error", 3600);
@@ -3535,14 +3823,31 @@ function startOAuth(provider) {
     showProviderSetupModal(provider);
     return;
   }
-  if (provider === "apple" && info.httpsRequired) {
-    showProviderSetupModal("apple");
-    return;
-  }
   const returnToPath = `${window.location.pathname || "/"}`;
   const returnTo = API_IS_CROSS_ORIGIN
     ? `${window.location.origin}${returnToPath}${window.location.search || ""}`
     : returnToPath;
+
+  if (provider === "google") {
+    // Old MineChat flow: Google Identity Services popup returns a signed ID
+    // token to POST /api/auth/google; /auth/google is only a redirect fallback.
+    const loaded = await loadGoogleIdentityScript();
+    if (loaded && ensureGoogleIdentity(info.clientId)) {
+      window.google.accounts.id.prompt();
+      return;
+    }
+    if (info.redirectConfigured) {
+      window.location.href = apiUrl(`/auth/google?returnTo=${encodeURIComponent(returnTo)}`);
+      return;
+    }
+    showToast("Google Sign-In nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri.", "error", 3800);
+    return;
+  }
+
+  if (provider === "apple" && info.httpsRequired) {
+    showProviderSetupModal("apple");
+    return;
+  }
   window.location.href = apiUrl(`/auth/${provider}?returnTo=${encodeURIComponent(returnTo)}`);
 }
 
@@ -3555,7 +3860,7 @@ function providerLabel(provider) {
 function displayNameFor(user) {
   if (profile.name && profile.name.trim()) return profile.name.trim();
   if (user && user.name) return user.name;
-  return "MineChat";
+  return "Bio Chat";
 }
 
 function avatarUrlFor(user) {
@@ -3620,11 +3925,23 @@ async function signOut() {
     return;
   }
   try {
-    await apiFetch("/auth/logout", { method: "POST", headers: { Accept: "application/json" } });
-  } catch {}
-  authSession.user = null;
-  dataScope = "";
-  reloadAccountData();
+    const response = await apiFetch("/auth/logout", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      credentials: "include"
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  } catch {
+    showToast("Sign out dështoi. Kontrollo lidhjen dhe provo përsëri.", "error", 3600);
+    return;
+  }
+  // Re-read the session from the server; applyAuthScopeFromSession() swaps
+  // back to guest scope and reloads only this browser's local data.
+  await loadAuthSession();
+  if (authSession.user) {
+    showToast("Sign out nuk u konfirmua nga serveri. Provo përsëri.", "error", 3600);
+    return;
+  }
   showToast("U shkëputët nga llogaria. Tani je në modalitetin vizitor.", "info", 3200);
 }
 
@@ -3700,6 +4017,12 @@ async function initAuth() {
     });
   } else if (success && authSession.user) {
     showToast(`U identifikove si ${displayNameFor(authSession.user)}.`, "success", 3200);
+  } else if (success) {
+    openModal({
+      title: "Identifikimi nuk u ruajt",
+      content: "Serveri u kthye nga identifikimi, por sesioni nuk u gjet në këtë shfletues. Kontrollo që cookies janë të lejuara dhe që SESSION_SECRET është vendosur në server, pastaj provo përsëri.",
+      actions: [{ label: "OK", className: "primary", onClick: closeModal }]
+    });
   }
 }
 
@@ -3896,7 +4219,7 @@ function buildGeneralSection(panel) {
         return;
       }
       const ok = setModel(value, { silent: true, keepModal: true });
-      const label = value === "fast" ? "Mine Fast" : value === "thinking" ? "Mine Thinking" : "Mine Pro";
+      const label = value === "fast" ? "Bio Fast" : value === "thinking" ? "Bio Thinking" : "Bio Pro";
       showToast(ok ? `Modeli i paracaktuar: ${label}` : "Modeli i zgjedhur nuk është i konfiguruar.", ok ? "success" : "error", 2200);
     },
     "Modeli i paracaktuar"
@@ -4044,7 +4367,7 @@ function buildAccountSection(panel) {
   });
   const emailRow = settingRow(
     "Email",
-    user ? "Vjen nga ofruesi i identitetit (Google/Apple) dhe nuk ndryshohet në MineChat." : "Email nuk ruhet për vizitorët; jepet vetëm pas identifikimit me Google/Apple.",
+    user ? "Vjen nga ofruesi i identitetit (Google/Apple) dhe nuk ndryshohet në Bio Chat." : "Email nuk ruhet për vizitorët; jepet vetëm pas identifikimit me Google/Apple.",
     emailInput
   );
 
@@ -4227,7 +4550,7 @@ function exportConversations() {
     return;
   }
   const payload = {
-    app: "MineChat",
+    app: "Bio Chat",
     version: authSession.version || "2.0.0",
     exportedAt: new Date().toISOString(),
     account: authSession.user
@@ -4244,7 +4567,7 @@ function exportConversations() {
     }))
   };
   const date = new Date().toISOString().slice(0, 10);
-  downloadTextFile(`minechat-export-${date}.json`, JSON.stringify(payload, null, 2), "application/json");
+  downloadTextFile(`biochat-export-${date}.json`, JSON.stringify(payload, null, 2), "application/json");
   showToast(`U eksportuan ${conversations.length} biseda (JSON).`, "success", 2600);
 }
 
@@ -4410,11 +4733,11 @@ function buildSecuritySection(panel) {
       settingRow(
         "Fjalëkalimi",
         user
-          ? "MineChat nuk ruan asnjë fjalëkalim. Fjalëkalimi menaxhohet nga ofruesi i identitetit (Google ose Apple)."
+          ? "Bio Chat nuk ruan asnjë fjalëkalim. Fjalëkalimi menaxhohet nga ofruesi i identitetit (Google ose Apple)."
           : "Llogaria lokale e vizitorit nuk ka fjalëkalim. Për identifikim të sigurt përdor Google ose Apple OAuth.",
         el("span", { class: "status-pill", text: user ? "OAuth" : "Pa fjalëkalim" })
       ),
-      settingRow("Google OAuth", "Identifikim me Google (Authorization Code flow në server).", el("span", { class: `status-pill${providers.google?.configured ? " ok" : ""}`, text: googleStatus })),
+      settingRow("Google OAuth", "Identifikim me Google (Google Identity Services popup; verifikim ID token në server).", el("span", { class: `status-pill${providers.google?.configured ? " ok" : ""}`, text: googleStatus })),
       settingRow("Apple OAuth", "Identifikim me Apple (Service ID + çelës .p8 në server; kërkon HTTPS).", el("span", { class: `status-pill${providers.apple?.configured ? " ok" : ""}`, text: appleStatus }))
     )
   );
@@ -4439,15 +4762,15 @@ function buildSecuritySection(panel) {
 }
 
 function buildAboutSection(panel) {
-  panel.appendChild(settingHeading("Rreth MineChat", "Informacion mbi aplikacionin, versionin dhe politikat."));
+  panel.appendChild(settingHeading("Rreth Bio Chat", "Informacion mbi aplikacionin, versionin dhe politikat."));
 
   const brand = el("div", { class: "about-brand" });
   const mark = el("span", { class: "brand-mark large", "aria-hidden": "true" });
-  mark.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="m19 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z"/></svg>';
+  mark.innerHTML = BIO_LOGO_SVG;
   const brandCopy = el(
     "div",
     {},
-    el("strong", { text: "MineChat" }),
+    el("strong", { text: "Bio Chat" }),
     el("small", { text: `Version ${authSession.version || "2.0.0"} · Node.js + Express · OpenAI Responses API & Images API` })
   );
   brand.append(mark, brandCopy);
@@ -4489,14 +4812,14 @@ const POLICY_DOCS = {
       {
         heading: "1. Të dhënat që ruhen në pajisjen tënde",
         paragraphs: [
-          "MineChat ruan në localStorage të këtij shfletuesi: bisedat, projektet, memorien, historikun e imazheve, preferencat, profilin lokal (emri i shfaqur dhe foto e përmasuar) dhe udhëzimet e personalizuara.",
+          "Bio Chat ruan në localStorage të këtij shfletuesi: bisedat, projektet, memorien, historikun e imazheve, preferencat, profilin lokal (emri i shfaqur dhe foto e përmasuar) dhe udhëzimet e personalizuara.",
           "Për përdoruesit e identifikuar, këto të dhëna ruhen nën një hapësirë të veçantë të lidhur me llogarinë; vizitorët kanë hapësirën e tyre. Bisedat e vizitorit nuk kalojnë automatikisht në llogari."
         ]
       },
       {
         heading: "2. Të dhënat e dërguara serverit dhe OpenAI",
         paragraphs: [
-          "Kur dërgoni një mesazh, serveri MineChat i përcjell API-t të OpenAI mesazhet e bisedës, imazhet ose dokumentet e bashkangjitura, elementet e memories (nëse memoria është aktive), gjuhën e zgjedhur, stilin e përgjigjeve dhe udhëzimet e personalizuara, vetëm për të gjeneruar përgjigjen ose imazhin e kërkuar.",
+          "Kur dërgoni një mesazh, serveri Bio Chat i përcjell API-t të OpenAI mesazhet e bisedës, imazhet ose dokumentet e bashkangjitura, elementet e memories (nëse memoria është aktive), gjuhën e zgjedhur, stilin e përgjigjeve dhe udhëzimet e personalizuara, vetëm për të gjeneruar përgjigjen ose imazhin e kërkuar.",
           "Serveri nuk ruan bisedat, imazhet e gjeneruara apo dokumentet në një bazë të dhënash. Përpunimi nga OpenAI mbulohet nga politikat e OpenAI."
         ]
       },
@@ -4504,14 +4827,14 @@ const POLICY_DOCS = {
         heading: "3. Identifikimi (Google / Apple OAuth)",
         paragraphs: [
           "Kur identifikoheni me Google ose Apple, serveri merr nga ofruesi emrin, emailin dhe (për Google) foton e profilit, dhe krijon një cookie sesioni httpOnly të nënshkruar nga serveri. Cookie përmban identifikuesin e llogarisë, ofruesin, emrin, emailin dhe foton.",
-          "MineChat nuk ruan fjalëkalime dhe nuk merr fjalëkalimin tuaj të Google ose Apple. Serveri përdor çelësat OAuth vetëm për shkëmbimin e kodit të autorizimit."
+          "Bio Chat nuk ruan fjalëkalime dhe nuk merr fjalëkalimin tuaj të Google ose Apple. Serveri përdor çelësat OAuth vetëm për shkëmbimin e kodit të autorizimit."
         ]
       },
       {
         heading: "4. Palët e treta dhe kërkesat e rrjetit",
         paragraphs: [
           "OpenAI: përpunon kërkesat e chat-it dhe të gjenerimit të imazheve. Google Fonts: faqja ngarkon fontin Manrope nga fonts.googleapis.com. Google Identity / Apple: vetëm kur zgjidhni identifikimin përkatës.",
-          "Nuk ka reklama, rrjet sociale të integruara ose gjurmues të palëve të treta në kodin e MineChat."
+          "Nuk ka reklama, rrjet sociale të integruara ose gjurmues të palëve të treta në kodin e Bio Chat."
         ],
         links: [
           { label: "Politika e privatësisë e OpenAI", href: "https://openai.com/policies/privacy-policy/" },
@@ -4533,26 +4856,26 @@ const POLICY_DOCS = {
     sections: [
       {
         heading: "1. Pranimi i kushteve",
-        paragraphs: ["Duke përdorur MineChat pranoni këto kushte. Nëse nuk jeni dakord, mos e përdorni shërbimin."]
+        paragraphs: ["Duke përdorur Bio Chat pranoni këto kushte. Nëse nuk jeni dakord, mos e përdorni shërbimin."]
       },
       {
         heading: "2. Përshkrimi i shërbimit",
         paragraphs: [
-          "MineChat është një ndërfaqe chat dhe gjenerimi imazhesh me AI që përdor API-n e OpenAI. Përgjigjet gjenerohen automatikisht dhe mund të përmbajnë gabime, informacion të vjetruar ose të paplotë.",
+          "Bio Chat është një ndërfaqe chat dhe gjenerimi imazhesh me AI që përdor API-n e OpenAI. Përgjigjet gjenerohen automatikisht dhe mund të përmbajnë gabime, informacion të vjetruar ose të paplotë.",
           "Përgjigjet nuk përbëjnë këshillë mjekësore, ligjore, financiare ose profesionale. Verifikoni informacionin e rëndësishëm."
         ]
       },
       {
         heading: "3. Përdorimi i lejuar",
         paragraphs: [
-          "Nuk lejohet përdorimi i MineChat për aktivitete të paligjshme, dëmtuese ose mashtruese, për të shkelur të drejtat e të tjerëve, për të krijuar përmbajtje të ndaluar nga politikat e OpenAI, ose për të tentuar të anashkaloni kufizimet e sigurisë ose të serverit.",
+          "Nuk lejohet përdorimi i Bio Chat për aktivitete të paligjshme, dëmtuese ose mashtruese, për të shkelur të drejtat e të tjerëve, për të krijuar përmbajtje të ndaluar nga politikat e OpenAI, ose për të tentuar të anashkaloni kufizimet e sigurisë ose të serverit.",
           "Përdorimi duhet të respektojë gjithashtu kushtet dhe politikat e përdorimit të OpenAI."
         ]
       },
       {
         heading: "4. Llogaria dhe të dhënat lokale",
         paragraphs: [
-          "Mund të përdorni MineChat si vizitor ose të identifikoheni me Google/Apple OAuth. Ju jeni përgjegjës për pajisjen dhe shfletuesin ku ruhen të dhënat lokale.",
+          "Mund të përdorni Bio Chat si vizitor ose të identifikoheni me Google/Apple OAuth. Ju jeni përgjegjës për pajisjen dhe shfletuesin ku ruhen të dhënat lokale.",
           "Llogaria lokale është ruajtja e të dhënave në këtë shfletues; fshirja e saj nuk fshin llogarinë tuaj te ofruesit e identifikimit ose te OpenAI."
         ]
       },
@@ -4560,7 +4883,7 @@ const POLICY_DOCS = {
         heading: "5. Përmbajtja dhe disponueshmëria",
         paragraphs: [
           "Ju mbani të drejtat mbi përmbajtjen që dërgoni. Shërbimi ofrohet \"si është\" dhe \"sipas disponueshmërisë\", pa garanci; mund të kufizohet ose ndërpritet për shkak të kuotave, konfigurimit ose mirëmbajtjes.",
-          "MineChat dhe ofruesit e tij nuk përgjegjësohen për dëme që rrjedhin nga përdorimi i përgjigjeve të gjeneruara ose nga ndërprerja e shërbimit, në masën e lejuar nga ligji."
+          "Bio Chat dhe ofruesit e tij nuk përgjegjësohen për dëme që rrjedhin nga përdorimi i përgjigjeve të gjeneruara ose nga ndërprerja e shërbimit, në masën e lejuar nga ligji."
         ]
       },
       {
@@ -4579,7 +4902,7 @@ const POLICY_DOCS = {
           "Ku ruhen bisedat e mia? — Vetëm në këtë shfletues (localStorage), të ndara sipas llogarisë ose vizitorit. Serveri nuk ruan biseda.",
           "Si t'i fshij të dhënat? — Settings → DATA CONTROLS → Fshi bisedat ose Fshi të dhënat. Për të shkëputur llogarinë: Sign out.",
           "Si të ndryshoj gjuhën ose stilin e përgjigjeve? — Settings → GENERAL (gjuha) dhe Settings → PERSONALIZATION (stili, udhëzimet e personalizuara, memoria).",
-          "Pse butoni Google/Apple nuk identifikohet? — Kredencialet OAuth duhet të vendosen në server; shihni konfigurimin më poshtë. Pa to, MineChat shfaq një mesazh konfigurimi dhe nuk simulon hyrje."
+          "Pse butoni Google/Apple nuk identifikohet? — Kredencialet OAuth duhet të vendosen në server; shihni konfigurimin më poshtë. Pa to, Bio Chat shfaq një mesazh konfigurimi dhe nuk simulon hyrje."
         ]
       },
       {
@@ -4777,7 +5100,49 @@ function submitComposer() {
 function init() {
   applyTheme(localStorage.getItem("minechat_theme") === "light" ? "light" : "dark");
   applyPreferencesToUI();
-  setSidebar(localStorage.getItem("minechat_sidebar") === "closed", false);
+  const storedSidebar = localStorage.getItem("minechat_sidebar");
+  const mobileAtInit = window.innerWidth <= 780;
+  setSidebar(mobileAtInit ? true : storedSidebar === "closed", false);
+
+  let lastViewportHeight = syncViewportHeight();
+  let wasMobileViewport = mobileAtInit;
+
+  function handleViewportChange() {
+    const isMobile = window.innerWidth <= 780;
+    const sidebar = document.getElementById("sidebar");
+    if (isMobile !== wasMobileViewport) {
+      if (isMobile) {
+        sidebar.classList.add("closed");
+        document.body.classList.remove("sidebar-open");
+      } else {
+        sidebar.classList.toggle("closed", localStorage.getItem("minechat_sidebar") === "closed");
+        document.body.classList.remove("sidebar-open");
+      }
+      wasMobileViewport = isMobile;
+    }
+    document.body.classList.toggle("sidebar-open", !sidebar.classList.contains("closed") && isMobile);
+    updateViewportHeight();
+    resizeInput();
+  }
+
+  function updateViewportHeight() {
+    const nextHeight = syncViewportHeight();
+    const shrunk = nextHeight < lastViewportHeight - 80;
+    lastViewportHeight = nextHeight;
+    return shrunk;
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => {
+      const shrunk = updateViewportHeight();
+      if (shrunk && document.activeElement === input) {
+        requestAnimationFrame(() => scrollToBottom(true));
+      }
+    });
+    window.visualViewport.addEventListener("scroll", () => {
+      if (window.visualViewport && window.visualViewport.offsetTop) window.scrollTo(0, 0);
+    });
+  }
 
   const savedModel = localStorage.getItem("minechat_model");
   if (savedModel) {
@@ -4856,10 +5221,7 @@ function init() {
     runModalCleanup();
   });
 
-  window.addEventListener("resize", () => {
-    const sidebarOpen = !document.getElementById("sidebar").classList.contains("closed");
-    document.body.classList.toggle("sidebar-open", sidebarOpen && window.innerWidth <= 780);
-  });
+  window.addEventListener("resize", handleViewportChange);
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -4917,7 +5279,6 @@ function init() {
     else if (kind === "document" || kind === "file") documentInput.click();
   });
 
-  composerModeButton.addEventListener("click", exploreModels);
   imageModeButton.addEventListener("click", () => {
     setImageMode(!imageMode);
     input.focus();

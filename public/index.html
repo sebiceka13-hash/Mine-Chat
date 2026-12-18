@@ -4,9 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0a0f0d">
+  <meta name="description" content="Bio Chat — asistent AI modern për biseda, kërkim dhe krijim imazhesh.">
+  <meta name="application-name" content="Bio Chat">
+  <meta name="apple-mobile-web-app-title" content="Bio Chat">
   <!-- Backend origin for split hosting; empty = same origin (default). See config.js. -->
   <meta name="minechat-api-base" content="">
-  <title>MineChat</title>
+  <title>Bio Chat</title>
+  <meta name="theme-color" content="#0a0f0d">
+  <link rel="canonical" href="https://mine-chat-otya.onrender.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Bio Chat">
+  <meta property="og:title" content="Bio Chat">
+  <meta property="og:description" content="Bio Chat — asistent AI modern për biseda, kërkim dhe krijim imazhesh.">
+  <meta property="og:url" content="https://mine-chat-otya.onrender.com/">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -23,11 +34,25 @@
     <!-- SIDEBAR -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <a class="brand" href="#" onclick="newChat();return false" aria-label="MineChat home">
+        <a class="brand" href="#" onclick="newChat();return false" aria-label="Bio Chat home">
           <span class="brand-mark">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="m19 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z"/></svg>
+            <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="bioSideBubble" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#124534"/><stop offset=".55" stop-color="#08271c"/><stop offset="1" stop-color="#03110b"/></linearGradient>
+                <linearGradient id="bioSideRim" x1="6" y1="9" x2="58" y2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#87ffd0"/><stop offset=".5" stop-color="#2ee68f"/><stop offset="1" stop-color="#0a9e5c"/></linearGradient>
+                <linearGradient id="bioSideLeafBig" x1="30" y1="39" x2="49" y2="14" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0fae63"/><stop offset=".55" stop-color="#2ee68f"/><stop offset="1" stop-color="#8affca"/></linearGradient>
+                <linearGradient id="bioSideLeafSmall" x1="11" y1="23" x2="30" y2="39" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7dffc4"/><stop offset=".55" stop-color="#32e893"/><stop offset="1" stop-color="#0b9a58"/></linearGradient>
+              </defs>
+              <path d="M32 5.5c-15 0-27 10.2-27 22.8 0 6.3 3.3 12 8.7 15.9-.2 4.4-1.6 8.3-4.7 11.4 5.2-.5 9.7-2.1 13.3-4.7 3 .8 6.3 1.2 9.7 1.2 15 0 27-10.2 27-22.8S47 5.5 32 5.5Z" fill="url(#bioSideBubble)" stroke="url(#bioSideRim)" stroke-width="2.3" stroke-linejoin="round"/>
+              <path d="M11.8 23.4C14.4 16.8 20.8 11.9 28.6 10.3" fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M22.4 43.2c3.1-2.1 5.7-4.9 7.6-8.2" fill="none" stroke="#6dffc0" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M28.8 38.4c.2-10.5 6.4-19.6 18.4-22 0 11-5.8 20.2-17 23.4-.8.2-1.4-.5-1.4-1.4Z" fill="url(#bioSideLeafBig)"/>
+              <path d="M31.4 37.4c4.2-6.4 8.8-12.9 14.8-19" fill="none" stroke="#053d28" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M30.6 38.6c-9.8.8-16.9-4.4-18.4-14.8 9.8-.1 17.2 5.2 19.2 13.2.2 1-.1 1.5-.8 1.6Z" fill="url(#bioSideLeafSmall)"/>
+              <path d="M29.6 37.4c-5.3-2.8-10.2-7-14.6-12.2" fill="none" stroke="#053d28" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
           </span>
-          <span class="brand-name">MineChat</span>
+          <span class="brand-name">Bio Chat</span>
         </a>
 
         <div class="sidebar-header-actions">
@@ -126,30 +151,37 @@
             <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </button>
 
-          <button class="icon-button" onclick="newChat()" title="Bisedë e re" aria-label="Bisedë e re">
+          <button class="icon-button topbar-new" onclick="newChat()" title="Bisedë e re" aria-label="Bisedë e re">
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
           </button>
 
-          <button class="icon-button" onclick="searchChats()" title="Kërko" aria-label="Kërko">
+          <button class="icon-button topbar-search" onclick="searchChats()" title="Kërko" aria-label="Kërko">
             <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
           </button>
 
           <div class="topbar-brand">
-            <span class="topbar-dot"></span>
-            <span class="topbar-title">MineChat</span>
+            <span class="brand-mark topbar-mark" aria-hidden="true">
+              <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                <defs>
+                  <linearGradient id="bioTopBubble" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#124534"/><stop offset=".55" stop-color="#08271c"/><stop offset="1" stop-color="#03110b"/></linearGradient>
+                  <linearGradient id="bioTopRim" x1="6" y1="9" x2="58" y2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#87ffd0"/><stop offset=".5" stop-color="#2ee68f"/><stop offset="1" stop-color="#0a9e5c"/></linearGradient>
+                  <linearGradient id="bioTopLeafBig" x1="30" y1="39" x2="49" y2="14" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0fae63"/><stop offset=".55" stop-color="#2ee68f"/><stop offset="1" stop-color="#8affca"/></linearGradient>
+                  <linearGradient id="bioTopLeafSmall" x1="11" y1="23" x2="30" y2="39" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7dffc4"/><stop offset=".55" stop-color="#32e893"/><stop offset="1" stop-color="#0b9a58"/></linearGradient>
+                </defs>
+                <path d="M32 5.5c-15 0-27 10.2-27 22.8 0 6.3 3.3 12 8.7 15.9-.2 4.4-1.6 8.3-4.7 11.4 5.2-.5 9.7-2.1 13.3-4.7 3 .8 6.3 1.2 9.7 1.2 15 0 27-10.2 27-22.8S47 5.5 32 5.5Z" fill="url(#bioTopBubble)" stroke="url(#bioTopRim)" stroke-width="2.3" stroke-linejoin="round"/>
+                <path d="M11.8 23.4C14.4 16.8 20.8 11.9 28.6 10.3" fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M22.4 43.2c3.1-2.1 5.7-4.9 7.6-8.2" fill="none" stroke="#6dffc0" stroke-width="2.2" stroke-linecap="round"/>
+                <path d="M28.8 38.4c.2-10.5 6.4-19.6 18.4-22 0 11-5.8 20.2-17 23.4-.8.2-1.4-.5-1.4-1.4Z" fill="url(#bioTopLeafBig)"/>
+                <path d="M31.4 37.4c4.2-6.4 8.8-12.9 14.8-19" fill="none" stroke="#053d28" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M30.6 38.6c-9.8.8-16.9-4.4-18.4-14.8 9.8-.1 17.2 5.2 19.2 13.2.2 1-.1 1.5-.8 1.6Z" fill="url(#bioTopLeafSmall)"/>
+                <path d="M29.6 37.4c-5.3-2.8-10.2-7-14.6-12.2" fill="none" stroke="#053d28" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="topbar-title">Bio Chat</span>
           </div>
         </div>
 
         <div class="topbar-right">
-          <div class="model-select-wrap">
-            <label class="model-label" for="model-selector">Modeli</label>
-            <select id="model-selector" aria-label="Zgjidh modelin">
-              <option value="fast">Mine Fast</option>
-              <option value="thinking">Mine Thinking</option>
-              <option value="pro">Mine Pro</option>
-            </select>
-          </div>
-
           <button class="share-button" onclick="shareChat()" aria-label="Kopjo bisedën">
             <svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
             <span>Share</span>
@@ -169,10 +201,24 @@
         <div class="welcome" id="welcome">
           <div class="welcome-badge">
             <span class="welcome-badge-dot"></span>
-            MineChat AI
+            Bio Chat AI
           </div>
           <div class="welcome-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="m19 15 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1Z"/></svg>
+            <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="bioWelBubble" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#124534"/><stop offset=".55" stop-color="#08271c"/><stop offset="1" stop-color="#03110b"/></linearGradient>
+                <linearGradient id="bioWelRim" x1="6" y1="9" x2="58" y2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#87ffd0"/><stop offset=".5" stop-color="#2ee68f"/><stop offset="1" stop-color="#0a9e5c"/></linearGradient>
+                <linearGradient id="bioWelLeafBig" x1="30" y1="39" x2="49" y2="14" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0fae63"/><stop offset=".55" stop-color="#2ee68f"/><stop offset="1" stop-color="#8affca"/></linearGradient>
+                <linearGradient id="bioWelLeafSmall" x1="11" y1="23" x2="30" y2="39" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7dffc4"/><stop offset=".55" stop-color="#32e893"/><stop offset="1" stop-color="#0b9a58"/></linearGradient>
+              </defs>
+              <path d="M32 5.5c-15 0-27 10.2-27 22.8 0 6.3 3.3 12 8.7 15.9-.2 4.4-1.6 8.3-4.7 11.4 5.2-.5 9.7-2.1 13.3-4.7 3 .8 6.3 1.2 9.7 1.2 15 0 27-10.2 27-22.8S47 5.5 32 5.5Z" fill="url(#bioWelBubble)" stroke="url(#bioWelRim)" stroke-width="2.3" stroke-linejoin="round"/>
+              <path d="M11.8 23.4C14.4 16.8 20.8 11.9 28.6 10.3" fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M22.4 43.2c3.1-2.1 5.7-4.9 7.6-8.2" fill="none" stroke="#6dffc0" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M28.8 38.4c.2-10.5 6.4-19.6 18.4-22 0 11-5.8 20.2-17 23.4-.8.2-1.4-.5-1.4-1.4Z" fill="url(#bioWelLeafBig)"/>
+              <path d="M31.4 37.4c4.2-6.4 8.8-12.9 14.8-19" fill="none" stroke="#053d28" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M30.6 38.6c-9.8.8-16.9-4.4-18.4-14.8 9.8-.1 17.2 5.2 19.2 13.2.2 1-.1 1.5-.8 1.6Z" fill="url(#bioWelLeafSmall)"/>
+              <path d="M29.6 37.4c-5.3-2.8-10.2-7-14.6-12.2" fill="none" stroke="#053d28" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
           </div>
           <h1>Si mund të të ndihmoj sot?</h1>
           <p class="welcome-sub">Shkruaj një pyetje, kërko ide, ose merr ndihmë me kod dhe projekte.</p>
@@ -315,7 +361,7 @@
                     data-mode="fast"
                     data-tooltip="Chat · përgjigje të shpejta"
                     aria-pressed="true"
-                    aria-label="Chat — përgjigje të shpejta (Mine Fast)"
+                    aria-label="Chat — përgjigje të shpejta"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
                     <span>Chat</span>
@@ -327,7 +373,7 @@
                     data-mode="thinking"
                     data-tooltip="Think · arsyim më i thellë"
                     aria-pressed="false"
-                    aria-label="Think — arsyim më i thellë (Mine Thinking)"
+                    aria-label="Think — arsyim më i thellë"
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg>
                     <span>Think</span>
@@ -338,11 +384,6 @@
                   <span id="image-mode-label">Image</span>
                 </button>
 
-                <button type="button" class="mode-indicator" id="composer-mode" title="Ndërro modelin" aria-label="Ndërro modelin">
-                  <span id="composer-mode-label">Mine Fast</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                </button>
-
                 <button
                   type="button"
                   class="composer-tool mic-button"
@@ -350,7 +391,6 @@
                   aria-label="Dikto mesazhin"
                   aria-pressed="false"
                   title="Dikto mesazhin"
-                  hidden
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
                 </button>
@@ -368,10 +408,17 @@
           </div>
         </form>
 
-        <p class="disclaimer">MineChat mund të bëjë gabime. Kontrollo informacionet e rëndësishme.</p>
+        <p class="disclaimer">Bio Chat mund të bëjë gabime. Kontrollo informacionet e rëndësishme.</p>
       </footer>
     </main>
   </div>
+
+  <!-- Hidden model state: visual selector removed; Chat/Think/Image modes and Settings still use it. -->
+  <select id="model-selector" aria-hidden="true" tabindex="-1" hidden>
+    <option value="fast">Bio Fast</option>
+    <option value="thinking">Bio Thinking</option>
+    <option value="pro">Bio Pro</option>
+  </select>
 
   <div class="modal-backdrop" id="modal-backdrop" hidden>
     <div class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">

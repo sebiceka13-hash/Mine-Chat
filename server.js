@@ -3,10 +3,18 @@ require("dotenv").config();
 const express = require("express");
 const OpenAI = require("openai");
 const crypto = require("crypto");
+const fs = require("fs");
 const path = require("path");
 const mammoth = require("mammoth");
 const { PDFParse } = require("pdf-parse");
 const { version: APP_VERSION } = require("./package.json");
+
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+// Current public URL of this Bio Chat service on Render. Used only as the
+// production fallback when PUBLIC_ORIGIN is not set and the request host is
+// not a recognized public host. The host visited by the browser wins for
+// OAuth callbacks and canonical redirects (see oauthOrigin below).
+const DEFAULT_PUBLIC_ORIGIN = "https://mine-chat-otya.onrender.com";
 
 const app = express();
 
@@ -16,6 +24,9 @@ app.set("trust proxy", 1);
 // (e.g. a static site + this Express app as a separate Web Service), set
 // FRONTEND_ORIGIN to the frontend origin(s), comma-separated. Same-origin
 // deployments need no configuration and receive no CORS headers.
+// In production PUBLIC_ORIGIN is only the fallback for unrecognized hosts;
+// OAuth callbacks follow the trusted host visited by the browser (the Render
+// URL or a custom domain once it is actually connected to this service).
 function normalizeOrigin(value) {
   const raw = String(value || "").trim().replace(/\/+$/, "");
   if (!raw) return "";
@@ -28,10 +39,79 @@ function normalizeOrigin(value) {
   }
 }
 
+function isLoopbackOrigin(origin) {
+  try {
+    const hostname = new URL(origin).hostname.toLowerCase();
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]" || hostname.endsWith(".localhost");
+  } catch {
+    return false;
+  }
+}
+
 const ALLOWED_FRONTEND_ORIGINS = String(process.env.FRONTEND_ORIGIN || "")
   .split(",")
   .map(normalizeOrigin)
-  .filter(Boolean);
+  .filter((origin) => {
+    if (!origin) return false;
+    if (!IS_PRODUCTION) return true;
+    if (!origin.startsWith("https://") || isLoopbackOrigin(origin)) {
+      console.warn(`[CORS] FRONTEND_ORIGIN "${origin}" injorohet në production; lejohen vetëm origjinat HTTPS publike.`);
+      return false;
+    }
+    return true;
+  });
+
+const configuredPublicOrigin = normalizeOrigin(process.env.PUBLIC_ORIGIN);
+const PUBLIC_ORIGIN = IS_PRODUCTION
+  ? (configuredPublicOrigin && configuredPublicOrigin.startsWith("https://") && !isLoopbackOrigin(configuredPublicOrigin)
+      ? configuredPublicOrigin
+      : DEFAULT_PUBLIC_ORIGIN)
+  : "";
+const CANONICAL_PUBLIC_ORIGIN = PUBLIC_ORIGIN || DEFAULT_PUBLIC_ORIGIN;
+
+if (IS_PRODUCTION && configuredPublicOrigin && configuredPublicOrigin !== PUBLIC_ORIGIN) {
+  console.warn(`[CONFIG] PUBLIC_ORIGIN "${configuredPublicOrigin}" injorohet në production; përdoret "${PUBLIC_ORIGIN}".`);
+}
+
+function normalizeHost(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (!raw) return "";
+  try {
+    return new URL(raw.includes("://") ? raw : `https://${raw}`).host.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+const CANONICAL_PUBLIC_HOST = normalizeHost(CANONICAL_PUBLIC_ORIGIN);
+const CONFIGURED_PUBLIC_HOST = normalizeHost(PUBLIC_ORIGIN || DEFAULT_PUBLIC_ORIGIN);
+const RENDER_EXTERNAL_HOST = normalizeHost(process.env.RENDER_EXTERNAL_HOSTNAME || process.env.RENDER_EXTERNAL_URL || "");
+
+if (IS_PRODUCTION) {
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()");
+
+    const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+    const proto = forwardedProto || req.protocol;
+    const host = String(req.headers.host || "").trim().toLowerCase();
+    const canonicalHost = new URL(CANONICAL_PUBLIC_ORIGIN).host.toLowerCase();
+
+    if (proto === "https") {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
+
+    // Canonicalize the official domain only: http -> https and www -> apex.
+    // The Render service hostname (*.onrender.com) keeps working for health checks
+    // and staging until the custom domain and DNS are actually connected in Render.
+    if (host === `www.${canonicalHost}` || (host === canonicalHost && proto === "http")) {
+      return res.redirect(308, `${CANONICAL_PUBLIC_ORIGIN}${req.originalUrl || "/"}`);
+    }
+    return next();
+  });
+}
 
 function isAllowedFrontendOrigin(origin) {
   const normalized = normalizeOrigin(origin);
@@ -54,6 +134,12 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: "20mb" }));
 app.use(express.static(path.join(__dirname, "public")));
+// API responses (models, chat, image) are dynamic and must never be cached by
+// the browser or an intermediate proxy.
+app.use("/api", (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 
 const OPENAI_MODEL_FALLBACK = String(process.env.OPENAI_MODEL || "").trim();
 const MODELS = {
@@ -63,9 +149,9 @@ const MODELS = {
 };
 
 const MODEL_LABELS = {
-  fast: "Mine Fast",
-  thinking: "Mine Thinking",
-  pro: "Mine Pro"
+  fast: "Bio Fast",
+  thinking: "Bio Thinking",
+  pro: "Bio Pro"
 };
 
 const MODEL_DESCRIPTIONS = {
@@ -82,21 +168,51 @@ const MAX_MEMORY_ITEMS = 20;
 const MAX_MEMORY_CHARS = 500;
 const IMAGE_SIZES = new Set(["1024x1024", "1024x1536", "1536x1024", "auto"]);
 
+// Real OpenAI keys start with "sk-" and are long random strings. Rejecting
+// placeholder / truncated values here gives the user an honest "not
+// configured" error instead of a confusing 401 from upstream.
+const OPENAI_API_KEY_PATTERN = /^sk-[A-Za-z0-9_\-]{16,}$/;
+let invalidKeyWarned = false;
+
+function describeApiKeyProblem() {
+  const key = String(process.env.OPENAI_API_KEY || "").trim();
+  if (!key) return "missing";
+  if (getApiKey()) return "";
+  return "invalid";
+}
+
 function getApiKey() {
   const key = String(process.env.OPENAI_API_KEY || "").trim();
-  if (!key || key === "API_KEY_JOTE" || key.toLowerCase().includes("your_api_key")) return "";
+  if (!key) return "";
+  if (/^(api_key_jote|your[_-]?api[_-]?key|placeholder|changeme|sk-xxx)/i.test(key)) return "";
+  if (key.toLowerCase().includes("your_api_key") || key.toLowerCase().includes("placeholder")) return "";
+  if (!OPENAI_API_KEY_PATTERN.test(key)) {
+    if (!invalidKeyWarned) {
+      invalidKeyWarned = true;
+      console.warn("[CONFIG] OPENAI_API_KEY ka format të pavlefshëm (duhet të fillojë me sk- dhe të jetë çelës real). AI nuk do të aktivizohet derisa të vendoset një çelës i vlefshëm.");
+    }
+    return "";
+  }
   return key;
 }
 
-function getClient() {
+function positiveInt(value, fallback) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : fallback;
+}
+
+function getClient(options = {}) {
   const apiKey = getApiKey();
   if (!apiKey) {
-    const err = new Error("Mungon OPENAI_API_KEY në skedarin .env.");
+    const err = new Error("Mungon OPENAI_API_KEY ose ka format të pavlefshëm.");
     err.status = 400;
     err.code = "missing_api_key";
     throw err;
   }
-  return new OpenAI({ apiKey });
+  const defaultTimeout = positiveInt(process.env.OPENAI_TIMEOUT_MS, 120000);
+  const timeout = positiveInt(options.timeout, defaultTimeout);
+  const maxRetries = Number.isInteger(options.maxRetries) ? options.maxRetries : 1;
+  return new OpenAI({ apiKey, timeout, maxRetries });
 }
 
 function getModel(mode) {
@@ -128,6 +244,20 @@ function modelSupportsWebSearch(mode, model) {
   return !!model;
 }
 
+// Reasoning effort is only accepted by OpenAI reasoning models. Sending it to
+// chat models such as gpt-4o/gpt-4.1 triggers a rejected request, so only add
+// it when the configured model actually supports it.
+function modelSupportsReasoning(model) {
+  const name = String(model || "").toLowerCase().trim();
+  return /^(o[1-9](?:-|$)|o4|gpt-5|codex)/.test(name);
+}
+
+function apiKeyProblemMessage() {
+  return describeApiKeyProblem() === "invalid"
+    ? "OPENAI_API_KEY ka format të pavlefshëm. Vendos një çelës real OpenAI (fillon me sk-) në .env (lokalisht) ose te Environment Variables në Render."
+    : "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Environment Variables në Render.";
+}
+
 function publicModels() {
   const hasKey = !!getApiKey();
   return Object.keys(MODELS).map((mode) => {
@@ -140,7 +270,7 @@ function publicModels() {
       model: model || null,
       configured,
       reason: !hasKey
-        ? "Mungon OPENAI_API_KEY (.env lokalisht ose Environment Variables në Render)."
+        ? apiKeyProblemMessage()
         : !model
           ? "Modeli nuk është konfiguruar (.env lokalisht ose Environment Variables në Render: FAST_MODEL/THINKING_MODEL/PRO_MODEL ose OPENAI_MODEL)."
           : "",
@@ -249,13 +379,32 @@ function extractSources(response) {
   return sources.slice(0, 10);
 }
 
+// Read the assistant text from a Responses API payload. The SDK exposes
+// response.output_text, but we also walk the raw output so a valid response is
+// never reported as empty just because of a missing helper property.
+function extractReplyText(response) {
+  const direct = typeof response?.output_text === "string" ? response.output_text.trim() : "";
+  if (direct) return direct;
+  const output = Array.isArray(response?.output) ? response.output : [];
+  const parts = [];
+  for (const item of output) {
+    if (!item || !Array.isArray(item.content)) continue;
+    for (const content of item.content) {
+      if (!content) continue;
+      if (content.type === "output_text" && typeof content.text === "string") parts.push(content.text);
+      else if (content.type === "refusal" && typeof content.refusal === "string") parts.push(content.refusal);
+    }
+  }
+  return parts.join("").trim();
+}
+
 function safeError(error) {
   const status = error?.status || error?.response?.status;
   const code = error?.code || error?.error?.code;
   const msg = String(error?.error?.message || error?.message || "").toLowerCase();
 
   if (code === "missing_api_key") {
-    return { status: 400, message: "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Environment Variables në Render." };
+    return { status: 400, message: apiKeyProblemMessage() };
   }
   if (code === "missing_model") {
     return { status: 400, message: "Mungon konfigurimi i modelit: vendos FAST_MODEL, THINKING_MODEL dhe PRO_MODEL (ose OPENAI_MODEL) në .env (lokalisht) ose te Environment Variables në Render." };
@@ -266,8 +415,33 @@ function safeError(error) {
   if (status === 401) {
     return { status: 401, message: "API key i pavlefshëm ose pa akses. Kontrollo OPENAI_API_KEY në .env (lokalisht) ose te Environment Variables në Render." };
   }
+  const rawCode = String(error?.code || error?.error?.code || "").toLowerCase();
+  if (rawCode === "content_policy_violation" || rawCode === "moderation_blocked" || msg.includes("safety") || msg.includes("moderation") || msg.includes("content policy")) {
+    return { status: 400, message: "Kërkesa u refuzua nga filtri i përmbajtjes së OpenAI. Ndrysho përshkrimin/pyetjen dhe provo përsëri." };
+  }
+  if (rawCode === "billing_hard_limit_reached" || rawCode === "insufficient_quota" || msg.includes("quota") || msg.includes("billing")) {
+    return { status: 429, message: "Kuota/billing i llogarisë OpenAI është i pamjaftueshëm. Kontrollo planin/billing në OpenAI Platform." };
+  }
   if (status === 429) {
     return { status: 429, message: "Kufizim rate/quota nga API. Provo përsëri pak më vonë ose kontrollo planin/billing (OpenAI Platform → Billing)." };
+  }
+  if (
+    error instanceof OpenAI.APIConnectionTimeoutError ||
+    error?.name === "APIConnectionTimeoutError" ||
+    rawCode === "timeout" ||
+    status === 408 ||
+    status === 504 ||
+    /timed?\s*out/i.test(msg)
+  ) {
+    return { status: 504, message: "API-ja e OpenAI nuk u përgjigj në kohë. Provo përsëri." };
+  }
+  if (
+    error instanceof OpenAI.APIConnectionError ||
+    error?.name === "APIConnectionError" ||
+    msg.includes("connection error") ||
+    msg.includes("fetch failed")
+  ) {
+    return { status: 503, message: "Nuk mund të lidhem me API-n e OpenAI. Kontrollo lidhjen e serverit dhe provo përsëri." };
   }
   if (status === 400 && (msg.includes("image") || msg.includes("vision") || msg.includes("input_image") || msg.includes("multimodal") || msg.includes("unsupported"))) {
     return { status: 400, message: `Modeli i zgjedhur nuk e mbështet këtë kërkesë vision/imazh ose formati nuk u pranua: ${error?.error?.message || error?.message || "kërkesë e pavlefshme"}` };
@@ -298,12 +472,15 @@ function logError(label, error) {
 
 app.get("/api/models", (req, res) => {
   const models = publicModels();
+  const apiKeyConfigured = !!getApiKey();
+  const imageModel = getImageModel();
   res.json({
     provider: "openai",
-    apiKeyConfigured: !!getApiKey(),
+    apiKeyConfigured,
     image: {
-      model: getImageModel(),
-      configured: !!getApiKey()
+      model: imageModel,
+      configured: apiKeyConfigured && !!imageModel,
+      reason: apiKeyConfigured ? "" : apiKeyProblemMessage()
     },
     models
   });
@@ -397,7 +574,7 @@ app.post("/api/chat", async (req, res) => {
     const basePayload = {
       model: selectedModel,
       instructions:
-        "You are Mine Chat, a helpful, intelligent AI assistant. " +
+        "You are Bio Chat, a helpful, intelligent AI assistant. " +
         languageLine + " " +
         "If an image is provided, analyze the image content carefully and answer the user's request about it. " +
         "If a document is provided, use its content to answer the user's question. " +
@@ -410,7 +587,7 @@ app.post("/api/chat", async (req, res) => {
       max_output_tokens: selectedMode === "fast" ? 2048 : 4096
     };
 
-    const useReasoning = selectedMode === "thinking" || selectedMode === "pro";
+    const useReasoning = (selectedMode === "thinking" || selectedMode === "pro") && modelSupportsReasoning(selectedModel);
     const preferredTool = String(process.env.WEB_SEARCH_TOOL_TYPE || "web_search").trim() || "web_search";
     const alternateTool = preferredTool === "web_search_preview" ? "web_search" : "web_search_preview";
 
@@ -458,12 +635,15 @@ app.post("/api/chat", async (req, res) => {
     }
     if (!response) throw lastError || new Error("Kërkesa nuk u ekzekutua.");
 
-    const reply = (response.output_text || "").trim();
+    const reply = extractReplyText(response);
     if (!reply) {
+      if (response?.status === "incomplete") {
+        return res.status(502).json({ error: "Përgjigjja e AI u ndërpre para se të përfundonte (arriti limitin ose u bllokua nga filtri i përmbajtjes). Provo përsëri ose shkurto pyetjen." });
+      }
       return res.status(502).json({ error: "AI nuk ktheu përgjigje. Kontrollo modelin dhe përgjigjen e API." });
     }
 
-    res.json({ reply, sources: extractSources(response) });
+    res.json({ reply, sources: extractSources(response), model: selectedModel, mode: selectedMode });
   } catch (error) {
     logError("AI_CHAT", error);
     const safe = safeError(error);
@@ -473,8 +653,11 @@ app.post("/api/chat", async (req, res) => {
 
 app.post("/api/image", async (req, res) => {
   try {
-    const { prompt, size } = req.body || {};
-    const ai = getClient();
+    const { prompt, size, mode } = req.body || {};
+
+    if (typeof mode !== "undefined" && mode !== "image") {
+      return res.status(400).json({ error: "Modalitet i pavlefshëm për gjenerimin e imazhit." });
+    }
 
     const cleanPrompt = String(prompt || "").trim();
     if (!cleanPrompt) {
@@ -484,12 +667,19 @@ app.post("/api/image", async (req, res) => {
       return res.status(400).json({ error: "Prompt-i është shumë i gjatë (max 4000 karaktere)." });
     }
 
+    // Image generation is slower than chat and must not be retried blindly
+    // (each attempt is billed), so give it a longer timeout and no retries.
+    const ai = getClient({
+      timeout: positiveInt(process.env.IMAGE_TIMEOUT_MS, 180000),
+      maxRetries: 0
+    });
     const selectedSize = IMAGE_SIZES.has(size) ? size : "1024x1024";
     const model = getImageModel();
     const result = await ai.images.generate({
       model,
       prompt: cleanPrompt,
-      size: selectedSize
+      size: selectedSize,
+      n: 1
     });
 
     const data = Array.isArray(result?.data) ? result.data[0] : null;
@@ -500,7 +690,7 @@ app.post("/api/image", async (req, res) => {
       return res.status(502).json({ error: "API nuk ktheu imazh. Kontrollo IMAGE_MODEL dhe aksesin e llogarisë." });
     }
 
-    res.json({ url, revisedPrompt });
+    res.json({ url, revisedPrompt, model, size: selectedSize });
   } catch (error) {
     logError("AI_IMAGE", error);
     const safe = safeError(error);
@@ -649,11 +839,76 @@ function parseCookies(req) {
 }
 
 function isSecureRequest(req) {
-  return !!req.secure;
+  // Render terminates TLS and forwards X-Forwarded-Proto; trust proxy is enabled.
+  // In production, always mark auth cookies Secure so they are never sent in clear.
+  return IS_PRODUCTION ? true : !!req.secure;
 }
 
-function appOrigin(req) {
-  return `${req.protocol}://${req.get("host")}`;
+function requestOrigin(req) {
+  const host = normalizeHost(req.get ? req.get("host") : req.headers?.host);
+  if (!host) return "";
+  const forwardedProto = String(req.headers?.["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+  const proto = forwardedProto || req.protocol || "http";
+  if (IS_PRODUCTION) {
+    // Public production callbacks must be HTTPS; Render terminates TLS and
+    // forwards X-Forwarded-Proto=https (trust proxy is enabled above).
+    if (proto !== "https" && !req.secure) return "";
+    return `https://${host}`;
+  }
+  return `${proto}://${host}`;
+}
+
+function isTrustedOAuthHost(host) {
+  if (!host) return false;
+  if (host === CANONICAL_PUBLIC_HOST || host === `www.${CANONICAL_PUBLIC_HOST}`) return true;
+  if (CONFIGURED_PUBLIC_HOST && host === CONFIGURED_PUBLIC_HOST) return true;
+  if (RENDER_EXTERNAL_HOST && host === RENDER_EXTERNAL_HOST) return true;
+  // Keep the existing Render service URL working even if RENDER_EXTERNAL_HOSTNAME is absent.
+  return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.onrender\.com$/.test(host);
+}
+
+function oauthOrigin(req) {
+  // OAuth callbacks must match the host the browser is actually using.
+  // Supported: the Render *.onrender.com URL (e.g. mine-chat-otya.onrender.com),
+  // the configured PUBLIC_ORIGIN / canonical custom domain, and localhost in
+  // development. Unknown hosts fall back to PUBLIC_ORIGIN.
+  const host = normalizeHost(req.get ? req.get("host") : req.headers?.host);
+  const origin = requestOrigin(req);
+  if (origin && isTrustedOAuthHost(host)) return origin;
+  if (IS_PRODUCTION) return PUBLIC_ORIGIN || CANONICAL_PUBLIC_ORIGIN;
+  return origin || `${req.protocol}://${req.get("host")}`;
+}
+
+const ignoredRedirectUriWarnings = new Set();
+
+function oauthRedirectUri(req, envName, callbackPath) {
+  const derivedOrigin = oauthOrigin(req);
+  const derived = `${derivedOrigin}${callbackPath}`;
+  const raw = String(process.env[envName] || "").trim();
+  if (!raw) return derived;
+  // Development / tunnel testing may legitimately use a public HTTPS callback
+  // while the server is reached on localhost, so keep explicit overrides there.
+  if (!IS_PRODUCTION) return raw.replace(/\/+$/, "");
+
+  let parsed = null;
+  try {
+    parsed = new URL(raw);
+  } catch {}
+  if (parsed) {
+    let derivedHost = "";
+    try { derivedHost = new URL(derivedOrigin).host.toLowerCase(); } catch {}
+    const hostOk = parsed.host.toLowerCase() === derivedHost;
+    const pathOk = parsed.pathname === callbackPath && !parsed.search && !parsed.hash;
+    if (parsed.protocol === "https:" && hostOk && pathOk) return `${parsed.origin}${parsed.pathname}`;
+    if (!ignoredRedirectUriWarnings.has(envName)) {
+      ignoredRedirectUriWarnings.add(envName);
+      console.warn(`[AUTH] ${envName} injorohet (${parsed.origin}${parsed.pathname} nuk përputhet me ${derived}); përdoret ${derived}.`);
+    }
+  } else if (!ignoredRedirectUriWarnings.has(envName)) {
+    ignoredRedirectUriWarnings.add(envName);
+    console.warn(`[AUTH] ${envName} nuk është URL e vlefshme; përdoret ${derived}.`);
+  }
+  return derived;
 }
 
 // When a separate frontend origin is configured, redirects after OAuth go back
@@ -678,19 +933,35 @@ function safeReturnTo(value) {
 }
 
 function readPrivateKey(raw) {
-  const value = String(raw || "").trim();
+  let value = String(raw || "").trim();
   if (!value) return "";
+  // Render dashboard / .env values are sometimes pasted with surrounding quotes.
+  if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+    value = value.slice(1, -1).trim();
+  }
   return value.includes("\\n") ? value.replace(/\\n/g, "\n") : value;
+}
+
+function missingEnvVars(names) {
+  return names.filter((name) => !String(process.env[name] || "").trim());
 }
 
 function googleConfig(req) {
   const clientId = String(process.env.GOOGLE_CLIENT_ID || "").trim();
   const clientSecret = String(process.env.GOOGLE_CLIENT_SECRET || "").trim();
-  const redirectUri = String(process.env.GOOGLE_REDIRECT_URI || "").trim() || `${appOrigin(req)}/auth/google/callback`;
-  const missing = [];
-  if (!clientId) missing.push("GOOGLE_CLIENT_ID");
-  if (!clientSecret) missing.push("GOOGLE_CLIENT_SECRET");
-  return { configured: missing.length === 0, clientId, clientSecret, redirectUri, missing };
+  const redirectUri = oauthRedirectUri(req, "GOOGLE_REDIRECT_URI", "/auth/google/callback");
+  // Google Identity Services (same popup flow as the old MineChat) verifies a
+  // signed ID token on the server and needs only the public Web Client ID.
+  // GOOGLE_CLIENT_SECRET is optional and only enables the /auth/google redirect fallback.
+  const missing = missingEnvVars(["GOOGLE_CLIENT_ID"]);
+  return {
+    configured: missing.length === 0,
+    clientId,
+    clientSecret,
+    redirectUri,
+    redirectConfigured: missing.length === 0 && !!clientSecret,
+    missing
+  };
 }
 
 function appleConfig(req) {
@@ -698,14 +969,10 @@ function appleConfig(req) {
   const teamId = String(process.env.APPLE_TEAM_ID || "").trim();
   const keyId = String(process.env.APPLE_KEY_ID || "").trim();
   const privateKey = readPrivateKey(process.env.APPLE_PRIVATE_KEY);
-  const redirectUri = String(process.env.APPLE_REDIRECT_URI || "").trim() || `${appOrigin(req)}/auth/apple/callback`;
-  const missing = [];
-  if (!clientId) missing.push("APPLE_CLIENT_ID");
-  if (!teamId) missing.push("APPLE_TEAM_ID");
-  if (!keyId) missing.push("APPLE_KEY_ID");
-  if (!privateKey) missing.push("APPLE_PRIVATE_KEY");
+  const redirectUri = oauthRedirectUri(req, "APPLE_REDIRECT_URI", "/auth/apple/callback");
+  const missing = missingEnvVars(["APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"]);
   return {
-    configured: missing.length === 0,
+    configured: missing.length === 0 && !!privateKey,
     clientId,
     teamId,
     keyId,
@@ -720,7 +987,15 @@ function publicProviderInfo(req) {
   const google = googleConfig(req);
   const apple = appleConfig(req);
   return {
-    google: { configured: google.configured, missing: google.missing, redirectUri: google.redirectUri },
+    google: {
+      configured: google.configured,
+      missing: google.missing,
+      redirectUri: google.redirectUri,
+      // Public OAuth client identifier needed by Google Identity Services in the
+      // frontend. Never expose GOOGLE_CLIENT_SECRET here.
+      clientId: google.clientId || "",
+      redirectConfigured: google.redirectConfigured
+    },
     apple: {
       configured: apple.configured,
       missing: apple.missing,
@@ -747,7 +1022,7 @@ function publicUser(session) {
   return {
     id: session.scope,
     provider: session.provider,
-    name: String(session.name || "MineChat user"),
+    name: String(session.name || "Bio Chat user"),
     email: String(session.email || ""),
     picture: String(session.picture || "")
   };
@@ -830,6 +1105,10 @@ function createAppleClientSecret(cfg) {
   };
   const signingInput = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`;
   const privateKey = crypto.createPrivateKey(cfg.privateKey);
+  const curve = privateKey.asymmetricKeyDetails?.namedCurve;
+  if (privateKey.asymmetricKeyType !== "ec" || (curve && curve !== "prime256v1")) {
+    throw new Error("APPLE_PRIVATE_KEY duhet të jetë çelës EC P-256 (.p8).");
+  }
   const signature = crypto
     .sign("sha256", Buffer.from(signingInput), { key: privateKey, dsaEncoding: "ieee-p1363" })
     .toString("base64url");
@@ -876,6 +1155,72 @@ async function verifyAppleIdToken(idToken, cfg) {
   return payload;
 }
 
+const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+const GOOGLE_ISSUERS = new Set(["accounts.google.com", "https://accounts.google.com"]);
+let googleJwksCache = { fetchedAt: 0, keys: [] };
+let googleJwksForcedAt = 0;
+
+async function getGoogleJwks(force = false) {
+  const now = Date.now();
+  const cacheFresh = googleJwksCache.keys.length > 0 && now - googleJwksCache.fetchedAt < 60 * 60 * 1000;
+  // A forced refresh bypasses the 1h cache when Google rotates keys (unknown
+  // kid), but is throttled so bogus kid values cannot trigger unlimited fetches.
+  if (cacheFresh && (!force || now - googleJwksForcedAt < 15 * 1000)) {
+    return googleJwksCache.keys;
+  }
+  const response = await fetchWithTimeout(GOOGLE_JWKS_URL, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error(`Google JWKS HTTP ${response.status}`);
+  const data = await response.json().catch(() => ({}));
+  const keys = Array.isArray(data.keys) ? data.keys : [];
+  if (!keys.length) throw new Error("Google JWKS list is empty");
+  googleJwksCache = { fetchedAt: Date.now(), keys };
+  if (force) googleJwksForcedAt = Date.now();
+  return keys;
+}
+
+// Verifies the Google ID token (credential) returned by Google Identity
+// Services, mirroring the old MineChat Google Sign-In flow.
+async function verifyGoogleIdToken(idToken, clientId) {
+  const parts = String(idToken || "").split(".");
+  if (parts.length !== 3 || parts.some((part) => !part)) throw new Error("Malformed Google ID token.");
+  let header;
+  let payload;
+  try {
+    header = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+    payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  } catch {
+    throw new Error("Unreadable Google ID token.");
+  }
+  if (!header || header.alg !== "RS256" || !header.kid) {
+    throw new Error("Google ID token algorithm is not allowed.");
+  }
+
+  let jwk = (await getGoogleJwks()).find((key) => key && key.kid === header.kid);
+  if (!jwk) {
+    // Google may have rotated signing keys since the cache was filled.
+    jwk = (await getGoogleJwks(true)).find((key) => key && key.kid === header.kid);
+  }
+  if (!jwk || jwk.kty !== "RSA") throw new Error("Google signing key not found.");
+  const publicKey = crypto.createPublicKey({ key: jwk, format: "jwk" });
+  const validSignature = crypto.verify(
+    "sha256",
+    Buffer.from(`${parts[0]}.${parts[1]}`),
+    publicKey,
+    Buffer.from(parts[2], "base64url")
+  );
+  if (!validSignature) throw new Error("Invalid Google ID token signature.");
+
+  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!audiences.includes(clientId)) throw new Error("Google ID token audience mismatch.");
+  if (!GOOGLE_ISSUERS.has(payload.iss)) throw new Error("Google ID token issuer mismatch.");
+  const now = Math.floor(Date.now() / 1000);
+  if (!payload.exp || payload.exp <= now - 30) throw new Error("Google ID token expired.");
+  if (payload.iat && payload.iat > now + 300) throw new Error("Google ID token issued in the future.");
+  if (payload.email_verified !== true) throw new Error("Google account email is not verified.");
+  if (!payload.sub || !payload.email) throw new Error("Google ID token is missing sub or email.");
+  return payload;
+}
+
 app.get("/api/auth/session", (req, res) => {
   res.set("Cache-Control", "no-store");
   const session = getSession(req);
@@ -886,9 +1231,35 @@ app.get("/api/auth/session", (req, res) => {
   });
 });
 
+app.post("/api/auth/google", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const cfg = googleConfig(req);
+  if (!cfg.configured) {
+    return res.status(503).json({ error: "google_not_configured", missing: cfg.missing });
+  }
+  try {
+    const payload = await verifyGoogleIdToken(req.body?.credential, cfg.clientId);
+    const email = String(payload.email || "").slice(0, 200);
+    const rawName = String(payload.name || payload.given_name || (email ? email.split("@")[0] : "Bio Chat user")).trim();
+    const picture = /^https:\/\//i.test(String(payload.picture || "")) ? String(payload.picture).slice(0, 500) : "";
+    const session = {
+      scope: scopeIdFor("google", payload.sub),
+      provider: "google",
+      name: (rawName || "Bio Chat user").slice(0, 120),
+      email,
+      picture
+    };
+    setSessionCookie(req, res, session);
+    res.json({ user: publicUser(session), providers: publicProviderInfo(req), version: APP_VERSION });
+  } catch (error) {
+    logError("GOOGLE_OAUTH", error);
+    res.status(401).json({ error: "google_failed" });
+  }
+});
+
 app.get("/api/about", (req, res) => {
   res.json({
-    name: "MineChat",
+    name: "Bio Chat",
     version: APP_VERSION,
     aiProvider: "openai",
     authProviders: ["google", "apple"]
@@ -897,12 +1268,29 @@ app.get("/api/about", (req, res) => {
 
 app.post("/auth/logout", (req, res) => {
   clearSessionCookie(req, res);
+  clearStateCookie(req, res);
+  res.set("Cache-Control", "no-store");
   res.json({ ok: true });
+});
+
+// Apple Developer domain verification file for Sign in with Apple on the web.
+// Either place the downloaded file at public/apple-developer-domain-association.txt
+// or set APPLE_DOMAIN_ASSOCIATION in the environment. express.static ignores
+// dot-directories by default, so this explicit route serves /.well-known/....
+app.get("/.well-known/apple-developer-domain-association.txt", (req, res) => {
+  res.type("text/plain");
+  // Keep the downloaded file content byte-for-byte (a trailing newline or
+  // formatting may matter); only translate escaped \n from dashboard env vars.
+  const inlineRaw = String(process.env.APPLE_DOMAIN_ASSOCIATION || "");
+  if (inlineRaw.trim()) return res.send(inlineRaw.replace(/\\n/g, "\n"));
+  const associationFile = path.join(__dirname, "public", "apple-developer-domain-association.txt");
+  if (fs.existsSync(associationFile)) return res.sendFile(associationFile);
+  return res.status(404).send("Not found");
 });
 
 app.get("/auth/google", (req, res) => {
   const cfg = googleConfig(req);
-  if (!cfg.configured) return authErrorRedirect(res, "google_not_configured");
+  if (!cfg.redirectConfigured) return authErrorRedirect(res, "google_not_configured");
   const state = crypto.randomBytes(24).toString("base64url");
   setStateCookie(req, res, { state, provider: "google", returnTo: safeReturnTo(req.query.returnTo) });
   const params = new URLSearchParams({
@@ -927,7 +1315,7 @@ app.get("/auth/google/callback", async (req, res) => {
     }
     if (!code) return authErrorRedirect(res, "google_failed");
     const cfg = googleConfig(req);
-    if (!cfg.configured) return authErrorRedirect(res, "google_not_configured");
+    if (!cfg.redirectConfigured) return authErrorRedirect(res, "google_not_configured");
 
     const tokenRes = await fetchWithTimeout("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -962,7 +1350,7 @@ app.get("/auth/google/callback", async (req, res) => {
     const session = {
       scope: scopeIdFor("google", info.sub),
       provider: "google",
-      name: String(info.name || info.given_name || (email ? email.split("@")[0] : "MineChat user")).slice(0, 120),
+      name: String(info.name || info.given_name || (email ? email.split("@")[0] : "Bio Chat user")).slice(0, 120),
       email,
       picture
     };
@@ -1053,7 +1441,7 @@ app.post("/auth/apple/callback", express.urlencoded({ extended: false, limit: "6
     const session = {
       scope: scopeIdFor("apple", claims.sub),
       provider: "apple",
-      name: String(name || "MineChat user").slice(0, 120),
+      name: String(name || "Bio Chat user").slice(0, 120),
       email,
       picture: ""
     };
@@ -1100,7 +1488,22 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
 
 const httpServer = app.listen(PORT, HOST, () => {
-  console.log(`Mine Chat running on http://${HOST}:${PORT}`);
+  console.log(`Bio Chat running on http://${HOST}:${PORT}`);
+  if (IS_PRODUCTION) {
+    console.log(`[CONFIG] Production public origin (fallback): ${PUBLIC_ORIGIN}`);
+  }
+  const bootGoogleMissing = missingEnvVars(["GOOGLE_CLIENT_ID"]);
+  const bootAppleMissing = missingEnvVars(["APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"]);
+  const bootGoogleMode = bootGoogleMissing.length
+    ? `jo aktiv (mungon: ${bootGoogleMissing.join(", ")})`
+    : String(process.env.GOOGLE_CLIENT_SECRET || "").trim()
+      ? "aktiv (Google Identity Services popup + redirect fallback)"
+      : "aktiv (Google Identity Services popup)";
+  console.log(`[AUTH] Google Sign-In: ${bootGoogleMode}`);
+  console.log(`[AUTH] Apple Sign-In: ${bootAppleMissing.length ? `jo aktiv (mungon: ${bootAppleMissing.join(", ")})` : "aktiv"}`);
+  if (IS_PRODUCTION) {
+    console.log(`[AUTH] OAuth callback origin: ndjek hostin e vizituar (${DEFAULT_PUBLIC_ORIGIN} ose domain i lidhur); fallback ${PUBLIC_ORIGIN}.`);
+  }
   if (SESSION_SECRET_EPHEMERAL) {
     console.warn("[AUTH] SESSION_SECRET nuk është vendosur; po përdoret një sekret i përkohshëm. Sesionet do të pavlefshëmizohen pas rinisjes së serverit. Vendos SESSION_SECRET në .env / Render Environment Variables.");
   }

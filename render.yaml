@@ -1,4 +1,4 @@
-# Render Blueprint - MineChat 2.0
+# Render Blueprint - Bio Chat 2.0
 # This project is a Node.js/Express app (server.js) that serves both the static
 # frontend (public/) and the API (/api/chat, /api/image, /api/models, /api/extract,
 # /api/about, /api/auth/session, /auth/*). It MUST be a Render WEB SERVICE, not a
@@ -9,10 +9,16 @@
 # for this project, do not create a duplicate: either apply these same settings
 # (Build/Start/Health Check + Environment Variables) to that existing service, or
 # set `name` below to the existing service name so its URL does not change.
+#
+# PUBLIC URL: https://mine-chat-otya.onrender.com
+# This blueprint only configures the app environment; it does not change DNS or
+# custom domains. Any custom domain must be attached in Render Dashboard ->
+# Web Service -> Settings -> Custom Domains and use the matching callback URLs.
+# The service stays reachable on its *.onrender.com URL; health checks keep working.
 
 services:
   - type: web
-    name: minechat
+    name: mine-chat-otya
     runtime: node
     plan: free
     buildCommand: npm install
@@ -34,25 +40,52 @@ services:
         value: gpt-4.1
       - key: IMAGE_MODEL
         value: gpt-image-1
-      - key: SESSION_SECRET
-        generateValue: true
-      # Single service by default: server.js serves public/ and /api/* on the
-      # same origin, so no CORS/API-base configuration is needed. Only for
-      # split hosting (separate frontend + backend services) set:
-      # - key: FRONTEND_ORIGIN
-      #   sync: false
-      # ...and set window.MINECHAT_API_BASE in public/config.js to the backend URL.
-      # Optional OAuth providers (leave unset to disable sign-in with that provider).
-      # Set real values in the Render dashboard; never commit them to the repo.
-      # - key: GOOGLE_CLIENT_ID
-      #   sync: false
+      # Google Sign-In (Google Identity Services popup) needs only the public Web
+      # OAuth Client ID. Set it in the Render dashboard; leave unset to disable
+      # Google sign-in. Never commit real credentials.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      # Optional legacy redirect fallback (only used when a client secret is set):
       # - key: GOOGLE_CLIENT_SECRET
       #   sync: false
-      # - key: APPLE_CLIENT_ID
+      - key: SESSION_SECRET
+        generateValue: true
+      # Public HTTPS fallback origin (canonical URLs fallback).
+      # OAuth callbacks follow the visited trusted host (the current
+      # *.onrender.com URL or a connected custom domain).
+      # If unset in production, server.js defaults to
+      # https://mine-chat-otya.onrender.com.
+      - key: PUBLIC_ORIGIN
+        value: https://mine-chat-otya.onrender.com
+      # Single service by default: server.js serves public/ at
+      # https://mine-chat-otya.onrender.com and /api/* on the same origin, so
+      # CORS/FRONTEND_ORIGIN stays UNSET and no window.MINECHAT_API_BASE
+      # override is needed. Only for intentional split hosting set
+      # FRONTEND_ORIGIN to the frontend's public HTTPS origin (localhost/http
+      # origins are ignored in production) and point public/config.js to the
+      # backend origin.
+      # - key: FRONTEND_ORIGIN
+      #   sync: false
+      # Optional Apple OAuth (leave unset to disable Sign in with Apple). Set
+      # real values in the Render dashboard only; never commit them to the repo.
+      # Apple uses OAuth form_post (requires HTTPS public domain + verified
+      # domain in Apple Developer):
+      #   - Return URL to register: https://mine-chat-otya.onrender.com/auth/apple/callback
+      #   - Callback origin follows the visited trusted host
+      #     (*.onrender.com or a connected custom domain). Only set
+      #     APPLE_REDIRECT_URI if it matches the visited host; mismatched
+      #     overrides are ignored by server.js.
+      #   - For Apple web sign-in, verify the domain in Apple Developer and host
+      #     Apple's association file at /.well-known/apple-developer-domain-association.txt
+      #     (put it at public/apple-developer-domain-association.txt or set
+      #     APPLE_DOMAIN_ASSOCIATION).
+      # - key: APPLE_CLIENT_ID        # Services ID
       #   sync: false
       # - key: APPLE_TEAM_ID
       #   sync: false
       # - key: APPLE_KEY_ID
       #   sync: false
-      # - key: APPLE_PRIVATE_KEY
+      # - key: APPLE_PRIVATE_KEY      # full .p8 contents (escaped \n allowed)
+      #   sync: false
+      # - key: APPLE_DOMAIN_ASSOCIATION
       #   sync: false
