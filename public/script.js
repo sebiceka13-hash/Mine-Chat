@@ -287,11 +287,12 @@ function loadGeneralPrefs() {
       return fallback;
     }
   };
-  const language = read("minechat_language", "auto");
   const fontSize = read("minechat_font_size", "md");
   const defaultModel = read("minechat_default_model", "auto");
+  const storedUiLanguage = read("minechat_ui_language", "sq");
+  const uiLanguage = window.BioI18n && window.BioI18n.isSupported(storedUiLanguage) ? storedUiLanguage : "sq";
   return {
-    language: ["auto", "sq", "en"].includes(language) ? language : "auto",
+    uiLanguage,
     fontSize: ["sm", "md", "lg"].includes(fontSize) ? fontSize : "md",
     animatedBg: read("minechat_animated_bg", "on") !== "off",
     notifications: read("minechat_notifications", "off") === "on",
@@ -1409,7 +1410,8 @@ async function requestAssistantReply(chat, options = {}) {
     const payload = {
       messages: historyForApi,
       mode,
-      language: prefs.language,
+      // AI always auto-detects the language of the latest user message.
+      language: "auto",
       responseStyle
     };
     if (customInstructions.trim()) payload.customInstructions = customInstructions.trim();
@@ -4053,6 +4055,7 @@ async function initAuth() {
 let settingsSection = "general";
 const SETTINGS_SECTIONS = [
   { id: "general", label: "GENERAL" },
+  { id: "language", label: "LANGUAGE" },
   { id: "account", label: "ACCOUNT" },
   { id: "personalization", label: "PERSONALIZATION" },
   { id: "data", label: "DATA CONTROLS" },
@@ -4110,6 +4113,7 @@ function showSettingsSection(id, ctx) {
   };
   const builders = {
     general: buildGeneralSection,
+    language: buildLanguageSection,
     account: buildAccountSection,
     personalization: buildPersonalizationSection,
     data: buildDataSection,
@@ -4121,25 +4125,6 @@ function showSettingsSection(id, ctx) {
 
 function buildGeneralSection(panel) {
   panel.appendChild(settingHeading("Të përgjithshme", "Preferencat e ndërfaqes dhe të përgjigjeve ruhen në këtë pajisje."));
-
-  const languageSelect = makeSelect(
-    [
-      { value: "auto", label: "Automatike (gjuha e përdoruesit)" },
-      { value: "sq", label: "Shqip" },
-      { value: "en", label: "English" }
-    ],
-    prefs.language,
-    (value) => {
-      prefs.language = value;
-      savePref("minechat_language", value);
-      showToast(
-        value === "sq" ? "Gjuha e përgjigjeve: Shqip" : value === "en" ? "Gjuha e përgjigjeve: English" : "Gjuha e përgjigjeve: Automatike",
-        "success",
-        1800
-      );
-    },
-    "Gjuha e përgjigjeve të AI"
-  );
 
   const themeSelect = makeSelect(
     [
@@ -4249,8 +4234,7 @@ function buildGeneralSection(panel) {
 
   panel.appendChild(
     settingGroup(
-      "Gjuha dhe tema",
-      settingRow("Gjuha e përgjigjeve", "AI përgjigjet në gjuhën e zgjedhur (dërgohet me çdo kërkesë chat).", languageSelect),
+      "Tema",
       settingRow("Tema", "Dark mode ose Light mode për të gjithë ndërfaqen.", themeSelect)
     )
   );
@@ -4283,6 +4267,60 @@ function buildGeneralSection(panel) {
           ? "Automatik përdor modelin e fundit të përdorur. Modeli i zgjedhur zbatohet në hapjen e faqes dhe kur nis një bisedë të re. Modelet e pakonfiguruara nuk mund të zgjidhen."
           : "Asnjë model nuk është i konfiguruar në server. Vendos OPENAI_API_KEY dhe modelet në .env lokalisht ose te Variables në Railway.",
         defaultModelSelect
+      )
+    )
+  );
+}
+
+function buildLanguageSection(panel) {
+  const i18n = window.BioI18n;
+  panel.appendChild(
+    settingHeading(
+      "Gjuha",
+      "Zgjidh gjuhën e ndërfaqes së BioChat. Gjuha e përgjigjeve të AI zbulon automatikisht gjuhën e mesazhit tënd të fundit."
+    )
+  );
+  const languages = i18n && typeof i18n.getLanguages === "function"
+    ? i18n.getLanguages()
+    : [{ code: "sq", nativeName: "Shqip", englishName: "Albanian" }];
+  const options = languages.map((lang) => ({
+    value: lang.code,
+    label: lang.nativeName && lang.englishName && lang.nativeName !== lang.englishName
+      ? `${lang.nativeName} — ${lang.englishName}`
+      : lang.nativeName || lang.englishName || lang.code
+  }));
+  const languageSelect = makeSelect(
+    options,
+    prefs.uiLanguage,
+    (value) => {
+      prefs.uiLanguage = value;
+      savePref("minechat_ui_language", value);
+      if (i18n) i18n.setLanguage(value);
+      showToast(
+        "Gjuha e ndërfaqes u ndryshua. Gjuha e përgjigjeve të AI zbulon automatikisht gjuhën e mesazhit tënd.",
+        "success",
+        2400
+      );
+    },
+    "Gjuha e ndërfaqes"
+  );
+  panel.appendChild(
+    settingGroup(
+      "Gjuha e ndërfaqes",
+      settingRow(
+        "Gjuha e ndërfaqes",
+        "Ndryshon menjëherë të gjithë ndërfaqen: Settings, butonat, menutë, mesazhet, njoftimet dhe gabimet. Ruhet në këtë pajisje edhe pas rifreskimit ose hyrjes përsëri në llogari.",
+        languageSelect
+      )
+    )
+  );
+  panel.appendChild(
+    settingGroup(
+      "Gjuha e përgjigjeve të AI",
+      settingRow(
+        "Zbulim automatik i gjuhës",
+        "AI përgjigjet gjithmonë në gjuhën e mesazhit tënd të fundit. Nëse kalon nga shqip në anglisht brenda së njëjtës bisedë, AI kalon automatikisht në anglisht. Nëse kërkon përkthim ose një gjuhë tjetër, zbatohet kërkesa jote. Gjuha e ndërfaqes nuk e detyron AI-në.",
+        el("span", { class: "status-pill ok", text: "Automatike" })
       )
     )
   );
@@ -5120,6 +5158,7 @@ function submitComposer() {
 /* ---------- EVENT WIRING + INIT ---------- */
 
 function init() {
+  if (window.BioI18n) window.BioI18n.setLanguage(prefs.uiLanguage, { silent: true });
   applyTheme(localStorage.getItem("minechat_theme") === "light" ? "light" : "dark");
   applyPreferencesToUI();
   const storedSidebar = localStorage.getItem("minechat_sidebar");

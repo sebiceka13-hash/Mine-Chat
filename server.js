@@ -549,14 +549,13 @@ app.post("/api/chat", async (req, res) => {
       ? `\n\nInformacione të ruajtura nga përdoruesi (përdori vetëm nëse janë relevante për kërkesën):\n- ${parsedMemory.join("\n- ")}`
       : "";
 
-    const requestedLanguage = String(language || "").toLowerCase();
-    const cleanLanguage = ["auto", "sq", "en"].includes(requestedLanguage) ? requestedLanguage : "auto";
+    // Language detection rule: always follow the language of the user's most
+    // recent message, regardless of the UI/settings language or earlier turns.
     const languageLine =
-      cleanLanguage === "sq"
-        ? "Answer in Albanian (Shqip)."
-        : cleanLanguage === "en"
-          ? "Answer in English."
-          : "Answer in the language used by the user.";
+      "Always detect the language of the user's most recent message and write your reply in that same language. " +
+      "If the latest message mixes multiple languages, mirror its dominant language or natural mix. " +
+      "If the user explicitly asks for a translation, a specific language, or to switch languages, obey that request even when it differs from the message language. " +
+      "Never force English or any fixed language, and preserve the conversation context across language switches.";
 
     const requestedStyle = String(responseStyle || "").toLowerCase();
     const cleanStyle = ["balanced", "concise", "detailed"].includes(requestedStyle) ? requestedStyle : "balanced";
