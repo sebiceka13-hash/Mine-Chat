@@ -223,8 +223,8 @@ function getModel(mode) {
 }
 
 function getImageModel() {
-  const model = String(process.env.IMAGE_MODEL || "gpt-image-1").trim();
-  if (!model || model.startsWith("model-id-")) return "gpt-image-1";
+  const model = String(process.env.IMAGE_MODEL || "gpt-image-2").trim();
+  if (!model || model.startsWith("model-id-")) return "gpt-image-2";
   return model;
 }
 

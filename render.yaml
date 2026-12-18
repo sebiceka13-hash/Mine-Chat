@@ -40,7 +40,7 @@ services:
       - key: PRO_MODEL
         value: gpt-4.1
       - key: IMAGE_MODEL
-        value: gpt-image-1
+        value: gpt-image-2
       # Google Sign-In (Google Identity Services popup) needs only the public Web
       # OAuth Client ID. Set it in the Render dashboard; leave unset to disable
       # Google sign-in. Never commit real credentials.
