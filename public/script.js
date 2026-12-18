@@ -278,6 +278,10 @@ let authSession = { user: null, providers: null, version: "2.0.0", loaded: false
 let prefs = loadGeneralPrefs();
 let settingsPanelRefresh = null;
 
+function tr(text) {
+  return window.BioI18n && typeof window.BioI18n.t === "function" ? window.BioI18n.t(text) : text;
+}
+
 function loadGeneralPrefs() {
   const read = (key, fallback) => {
     try {
@@ -2669,7 +2673,7 @@ function rebuildModelSelector() {
     const option = document.createElement("option");
     option.value = model.id;
     option.textContent = model.label;
-    option.title = `Vision: ${model.vision ? "po" : "jo"} • Web: ${model.webSearch ? "po" : "jo"}`;
+    option.title = `Vision: ${model.vision ? tr("po") : tr("jo")} • Web: ${model.webSearch ? tr("po") : tr("jo")}`;
     modelSelector.appendChild(option);
   });
 
@@ -2779,7 +2783,7 @@ async function exploreModels() {
     caps.className = "model-caps";
     const modelId = model.model ? `Model: ${model.model}` : "Model: i pakonfiguruar";
     if (model.configured) {
-      caps.textContent = `${modelId} • Vision: ${model.vision ? "po" : "jo"} • Web: ${model.webSearch ? "po" : "jo"}`;
+      caps.textContent = `${tr(modelId)} • Vision: ${model.vision ? tr("po") : tr("jo")} • Web: ${model.webSearch ? tr("po") : tr("jo")}`;
     } else {
       caps.textContent = model.reason || "I pakonfiguruar";
     }
