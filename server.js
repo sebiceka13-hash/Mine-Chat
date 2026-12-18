@@ -14,7 +14,7 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
 // canonical origin when PUBLIC_ORIGIN is not set, and as the fallback when
 // the request host is not a recognized public host. The host visited by the
 // browser wins for OAuth callbacks and canonical redirects (see oauthOrigin below).
-const DEFAULT_PUBLIC_ORIGIN = "https://chatbio.com";
+const DEFAULT_PUBLIC_ORIGIN = "https://biochat-production-f6e0c7ce.up.railway.app";
 
 const app = express();
 
@@ -25,8 +25,8 @@ app.set("trust proxy", 1);
 // FRONTEND_ORIGIN to the frontend origin(s), comma-separated. Same-origin
 // deployments need no configuration and receive no CORS headers.
 // In production PUBLIC_ORIGIN is only the fallback for unrecognized hosts;
-// OAuth callbacks follow the trusted host visited by the browser (ChatBio.com
-// or the connected Railway/Render service URL).
+// OAuth callbacks follow the trusted host visited by the browser (the Railway
+// public URL or a connected custom domain).
 function normalizeOrigin(value) {
   const raw = String(value || "").trim().replace(/\/+$/, "");
   if (!raw) return "";
@@ -106,7 +106,7 @@ if (IS_PRODUCTION) {
 
     // Canonicalize the official domain only: http -> https and www -> apex.
     // The platform service hostname (Railway *.up.railway.app / Render *.onrender.com)
-    // keeps working for health checks and staging; ChatBio.com is the public domain.
+    // keeps working for health checks; the Railway public URL is the public domain.
     if (host === `www.${canonicalHost}` || (host === canonicalHost && proto === "http")) {
       return res.redirect(308, `${CANONICAL_PUBLIC_ORIGIN}${req.originalUrl || "/"}`);
     }
@@ -871,8 +871,8 @@ function isTrustedOAuthHost(host) {
 
 function oauthOrigin(req) {
   // OAuth callbacks must match the host the browser is actually using.
-  // Supported: ChatBio.com (canonical), the connected Railway/Render service
-  // hostname, and localhost in development. Unknown hosts fall back to PUBLIC_ORIGIN.
+  // Supported: the public Railway URL (canonical), the connected Railway/Render
+  // service hostname, and localhost in development. Unknown hosts fall back to PUBLIC_ORIGIN.
   const host = normalizeHost(req.get ? req.get("host") : req.headers?.host);
   const origin = requestOrigin(req);
   if (origin && isTrustedOAuthHost(host)) return origin;

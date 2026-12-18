@@ -10,12 +10,12 @@
 # (Build/Start/Health Check + Environment Variables) to that existing service, or
 # set `name` below to the existing service name so its URL does not change.
 #
-# PUBLIC URL: https://chatbio.com
+# PUBLIC URL: https://biochat-production-f6e0c7ce.up.railway.app
 # This blueprint only configures the app environment; it does not change DNS or
 # custom domains. Any custom domain must be attached in Render Dashboard ->
 # Web Service -> Settings -> Custom Domains and use the matching callback URLs.
 # The service stays reachable on its *.onrender.com URL for health checks and
-# staging; ChatBio.com is the public production domain.
+# staging; the Railway public URL is the public production domain.
 
 services:
   - type: web
@@ -51,15 +51,15 @@ services:
       #   sync: false
       - key: SESSION_SECRET
         generateValue: true
-      # Public HTTPS canonical origin (ChatBio.com).
-      # OAuth callbacks follow the visited trusted host (ChatBio.com, www.chatbio.com
+      # Public HTTPS canonical origin (Railway public URL).
+      # OAuth callbacks follow the visited trusted host (Railway public URL
       # or the connected service URL).
       # If unset in production, server.js defaults to
-      # https://chatbio.com.
+      # https://biochat-production-f6e0c7ce.up.railway.app.
       - key: PUBLIC_ORIGIN
-        value: https://chatbio.com
+        value: https://biochat-production-f6e0c7ce.up.railway.app
       # Single service by default: server.js serves public/ at
-      # https://chatbio.com and /api/* on the same origin, so
+      # https://biochat-production-f6e0c7ce.up.railway.app and /api/* on the same origin, so
       # CORS/FRONTEND_ORIGIN stays UNSET and no window.MINECHAT_API_BASE
       # override is needed. Only for intentional split hosting set
       # FRONTEND_ORIGIN to the frontend's public HTTPS origin (localhost/http
@@ -71,9 +71,9 @@ services:
       # real values in the Render dashboard only; never commit them to the repo.
       # Apple uses OAuth form_post (requires HTTPS public domain + verified
       # domain in Apple Developer):
-      #   - Return URL to register: https://chatbio.com/auth/apple/callback
+      #   - Return URL to register: https://biochat-production-f6e0c7ce.up.railway.app/auth/apple/callback
       #   - Callback origin follows the visited trusted host
-      #     (ChatBio.com or the connected service URL). Only set
+      #     (Railway public URL or the connected service URL). Only set
       #     APPLE_REDIRECT_URI if it matches the visited host; mismatched
       #     overrides are ignored by server.js.
       #   - For Apple web sign-in, verify the domain in Apple Developer and host

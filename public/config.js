@@ -4,7 +4,7 @@
  * Default: leave MINECHAT_API_BASE empty. The frontend then sends every
  * /api/* and /auth/* request to the same origin that served the page using
  * relative URLs (e.g. /api/chat, /api/about), which is the expected production
- * setup for https://chatbio.com (single web service: server.js serves public/
+ * setup for https://biochat-production-f6e0c7ce.up.railway.app (single web service: server.js serves public/
  * and the API). Internal key names are kept unchanged.
  *
  * http://localhost:3000 is for local development only.
@@ -15,6 +15,6 @@
  * allowlist). In production, http:// and localhost origins are ignored.
  *
  * Example (current production domain):
- *   window.MINECHAT_API_BASE = "https://chatbio.com";
+ *   window.MINECHAT_API_BASE = "https://biochat-production-f6e0c7ce.up.railway.app";
  */
 window.MINECHAT_API_BASE = window.MINECHAT_API_BASE || "";

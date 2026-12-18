@@ -129,7 +129,7 @@ function apiUrl(path) {
 
 function backendUnreachableMessage() {
   if (!/^https?:$/.test(window.location.protocol)) {
-    return "Faqja është hapur jashtë serverit të Bio Chat (si skedar lokal ose parapamje statike). Hape përmes serverit: http://localhost:3000 (vetëm zhvillim lokal) ose https://chatbio.com në prodhim.";
+    return "Faqja është hapur jashtë serverit të Bio Chat (si skedar lokal ose parapamje statike). Hape përmes serverit: http://localhost:3000 (vetëm zhvillim lokal) ose https://biochat-production-f6e0c7ce.up.railway.app në prodhim.";
   }
   if (API_IS_CROSS_ORIGIN) {
     return `Nuk mund të lidhem me serverin e Bio Chat në ${API_BASE}. Kontrollo që backend-i është duke punuar dhe që origjina ${window.location.origin} është lejuar në FRONTEND_ORIGIN të serverit.`;
@@ -3527,8 +3527,8 @@ const AUTH_ERROR_TEXT = {
   apple_state_mismatch: "Sesioni i identifikimit me Apple skadoi ose nuk përputhet (state i pavlefshëm). Provo përsëri.",
   google_secret_missing: "Google OAuth kërkon GOOGLE_CLIENT_SECRET në server për flow-in me redirect. Vendos GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në .env (lokalisht) ose te Variables në Railway dhe provo përsëri.",
   google_client_invalid: "Google OAuth client është i fshirë ose i pavlefshëm (deleted_client / invalid_client). Krijo një Google OAuth 2.0 Web Client të ri në Google Cloud Console dhe përditëso GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në server.",
-  google_redirect_mismatch: "Redirect URI nuk përputhet me Google Cloud Console. Shto https://chatbio.com/auth/google/callback te Authorized redirect URIs.",
-  apple_client_invalid: "Apple OAuth client është i pavlefshëm (invalid_client). Kontrollo APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY dhe Return URL https://chatbio.com/auth/apple/callback."
+  google_redirect_mismatch: "Redirect URI nuk përputhet me Google Cloud Console. Shto https://biochat-production-f6e0c7ce.up.railway.app/auth/google/callback te Authorized redirect URIs.",
+  apple_client_invalid: "Apple OAuth client është i pavlefshëm (invalid_client). Kontrollo APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY dhe Return URL https://biochat-production-f6e0c7ce.up.railway.app/auth/apple/callback."
 };
 
 function authErrorMessage(code) {
@@ -3541,7 +3541,7 @@ function authErrorMessage(code) {
     return `Apple OAuth nuk është konfiguruar në server. Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY në .env (lokalisht) ose te Variables në Railway, dhe regjistro Return URL: ${origin}/auth/apple/callback`;
   }
   if (code === "apple_https_required") {
-    return "Apple Sign-In kërkon një Redirect URI HTTPS publik (p.sh. https://chatbio.com/auth/apple/callback). Hape aplikacionin përmes URL-së HTTPS publike, jo http://localhost (vetëm zhvillim lokal).";
+    return "Apple Sign-In kërkon një Redirect URI HTTPS publik (p.sh. https://biochat-production-f6e0c7ce.up.railway.app/auth/apple/callback). Hape aplikacionin përmes URL-së HTTPS publike, jo http://localhost (vetëm zhvillim lokal).";
   }
   if (code === "apple_key_invalid") {
     return "APPLE_PRIVATE_KEY nuk mund të lexohet si çelës privat .p8. Kontrollo që çelësi të jetë i plotë në .env / Railway Variables.";
@@ -3574,7 +3574,7 @@ function providerSetupInfo(provider) {
       callbackLabel: "Authorized redirect URI",
       steps: [
         "Hap Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client IDs (Web application). Krijo një Web Client të ri (mos përdor një client të fshirë/deleted_client).",
-        `Te Authorized JavaScript origins shto https://chatbio.com dhe origjinën aktuale për testim (${window.location.origin}); te Authorized redirect URIs shto ${info.redirectUri || `${apiOrigin()}/auth/google/callback`}.`,
+        `Te Authorized JavaScript origins shto https://biochat-production-f6e0c7ce.up.railway.app dhe origjinën aktuale për testim (${window.location.origin}); te Authorized redirect URIs shto ${info.redirectUri || `${apiOrigin()}/auth/google/callback`}.`,
         "Vendos GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në .env lokalisht ose te Variables në Railway (mos vendos asnjë sekret në frontend).",
         "Rinis serverin lokalisht ose ribëj deploy në Railway, pastaj kliko \"Continue with Google\"."
       ],
@@ -3589,12 +3589,12 @@ function providerSetupInfo(provider) {
       callback: `${apiOrigin().replace(/^http:/, "https:")}/auth/apple/callback (shembull)`,
       callbackLabel: "Return URL që duhet të jetë HTTPS",
       steps: [
-        "Hap aplikacionin përmes URL-së HTTPS publike (p.sh. https://chatbio.com), jo përmes http://localhost.",
+        "Hap aplikacionin përmes URL-së HTTPS publike (p.sh. https://biochat-production-f6e0c7ce.up.railway.app), jo përmes http://localhost.",
         "Regjistro të njëjtin URL te Apple Developer → Certificates, Identifiers & Profiles → Services ID → Sign in with Apple → Return URLs.",
         "Verifiko domain-in te Apple Developer → Services ID → Domains and Subdomains.",
         "Rinis serverin ose ribëj deploy në Railway dhe provo përsëri."
       ],
-      note: "Apple nuk lejon identifikim me http://localhost. Përdor URL-në HTTPS publike https://chatbio.com ose domain-in e lidhur me shërbimin."
+      note: "Apple nuk lejon identifikim me http://localhost. Përdor URL-në HTTPS publike https://biochat-production-f6e0c7ce.up.railway.app ose domain-in e lidhur me shërbimin."
     };
   }
   return {
@@ -3608,7 +3608,7 @@ function providerSetupInfo(provider) {
       "Verifiko domain-in te Apple Developer → Services ID → Domains and Subdomains. Shkarko file-in apple-developer-domain-association.txt dhe vendose te public/apple-developer-domain-association.txt në projekt (ose vendos përmbajtjen te APPLE_DOMAIN_ASSOCIATION në Railway).",
       "Krijo një Key (.p8) me \"Sign in with Apple\" dhe shëno Key ID; shkarko çelësin një herë.",
       "Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY (përmbajtja e .p8) në .env lokalisht ose te Variables në Railway.",
-      "Në production Return URL ndjek hostin që hap aplikacionin (në prodhim: https://chatbio.com/auth/apple/callback). Mos vendos APPLE_REDIRECT_URI me host tjetër; nëse e vendos, duhet të përputhet me hostin aktual."
+      "Në production Return URL ndjek hostin që hap aplikacionin (në prodhim: https://biochat-production-f6e0c7ce.up.railway.app/auth/apple/callback). Mos vendos APPLE_REDIRECT_URI me host tjetër; nëse e vendos, duhet të përputhet me hostin aktual."
     ],
     note: "APPLE_PRIVATE_KEY duhet të jetë çelësi .p8 i plotë (me -----BEGIN PRIVATE KEY----- dhe -----END PRIVATE KEY-----). Në Railway mund të ruhet me rreshta të shpëtuar \\n. Apple nuk lejon http://localhost për Return URL."
   };
@@ -3842,7 +3842,7 @@ async function startOAuth(provider) {
 
   if (provider === "google") {
     // Standard OAuth 2.0 Web Client flow: server uses GOOGLE_CLIENT_ID and
-    // GOOGLE_CLIENT_SECRET, callback is https://chatbio.com/auth/google/callback.
+    // GOOGLE_CLIENT_SECRET, callback is https://biochat-production-f6e0c7ce.up.railway.app/auth/google/callback.
     if (info.redirectConfigured) {
       window.location.href = apiUrl(`/auth/google?returnTo=${encodeURIComponent(returnTo)}`);
       return;
