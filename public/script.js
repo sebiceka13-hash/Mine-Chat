@@ -92,7 +92,7 @@ function normalizeApiBase(value) {
 }
 
 // Backend origin. Empty string means "same origin that served this page" (default,
-// single Render Web Service). For split hosting, set window.MINECHAT_API_BASE in
+// single web service). For split hosting, set window.MINECHAT_API_BASE in
 // config.js (or the minechat-api-base meta tag) to the public Bio Chat backend URL.
 // Internal key names are kept unchanged for compatibility with existing deployments.
 const API_BASE = (() => {
@@ -129,7 +129,7 @@ function apiUrl(path) {
 
 function backendUnreachableMessage() {
   if (!/^https?:$/.test(window.location.protocol)) {
-    return "Faqja është hapur jashtë serverit të Bio Chat (si skedar lokal ose parapamje statike). Hape përmes serverit: http://localhost:3000 lokalisht ose URL-së së Render.";
+    return "Faqja është hapur jashtë serverit të Bio Chat (si skedar lokal ose parapamje statike). Hape përmes serverit: http://localhost:3000 (vetëm zhvillim lokal) ose https://chatbio.com në prodhim.";
   }
   if (API_IS_CROSS_ORIGIN) {
     return `Nuk mund të lidhem me serverin e Bio Chat në ${API_BASE}. Kontrollo që backend-i është duke punuar dhe që origjina ${window.location.origin} është lejuar në FRONTEND_ORIGIN të serverit.`;
@@ -1331,14 +1331,14 @@ function precheckChatConfig(mode) {
   return (
     info?.reason ||
     availableModels.find((model) => model.reason)?.reason ||
-    "Asnjë model nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe modelet (FAST_MODEL, THINKING_MODEL, PRO_MODEL ose OPENAI_MODEL) në .env lokalisht ose te Environment Variables në Render."
+    "Asnjë model nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe modelet (FAST_MODEL, THINKING_MODEL, PRO_MODEL ose OPENAI_MODEL) në .env lokalisht ose te Variables në Railway."
   );
 }
 
 function precheckImageConfig() {
   if (!modelConfig) return modelsLoadError || "";
   if (modelConfig.image && !modelConfig.image.configured) {
-    return modelConfig.image.reason || "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Environment Variables në Render.";
+    return modelConfig.image.reason || "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Variables në Railway.";
   }
   return "";
 }
@@ -2828,7 +2828,7 @@ async function selectChatMode(mode) {
     const envName = mode === "thinking" ? "THINKING_MODEL" : "FAST_MODEL";
     const reason = !modelConfig
       ? (modelsLoadError || "Konfigurimi i modeleve nuk u lexua nga serveri. Kontrollo që serveri është duke punuar.")
-      : `Modaliteti ${modeName} nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe ${envName} në .env (lokalisht) ose te Environment Variables në Render.`;
+      : `Modaliteti ${modeName} nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe ${envName} në .env (lokalisht) ose te Variables në Railway.`;
     showToast(reason, "error", 5200);
     return;
   }
@@ -3531,16 +3531,16 @@ function authErrorMessage(code) {
   const origin = apiOrigin();
   if (AUTH_ERROR_TEXT[code]) return AUTH_ERROR_TEXT[code];
   if (code === "google_not_configured") {
-    return `Google Sign-In nuk është konfiguruar në server. Vendos GOOGLE_CLIENT_ID në .env (lokalisht) ose te Environment Variables në Render dhe shto origjinën ${window.location.origin} te Authorized JavaScript origins në Google Cloud Console.`;
+    return `Google Sign-In nuk është konfiguruar në server. Vendos GOOGLE_CLIENT_ID në .env (lokalisht) ose te Variables në Railway dhe shto origjinën ${window.location.origin} te Authorized JavaScript origins në Google Cloud Console.`;
   }
   if (code === "apple_not_configured") {
-    return `Apple OAuth nuk është konfiguruar në server. Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY në .env (lokalisht) ose te Environment Variables në Render, dhe regjistro Return URL: ${origin}/auth/apple/callback`;
+    return `Apple OAuth nuk është konfiguruar në server. Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY në .env (lokalisht) ose te Variables në Railway, dhe regjistro Return URL: ${origin}/auth/apple/callback`;
   }
   if (code === "apple_https_required") {
-    return "Apple Sign-In kërkon një Redirect URI HTTPS publik (p.sh. https://mine-chat-otya.onrender.com/auth/apple/callback). Hape aplikacionin përmes URL-së HTTPS publike, jo http://localhost.";
+    return "Apple Sign-In kërkon një Redirect URI HTTPS publik (p.sh. https://chatbio.com/auth/apple/callback). Hape aplikacionin përmes URL-së HTTPS publike, jo http://localhost (vetëm zhvillim lokal).";
   }
   if (code === "apple_key_invalid") {
-    return "APPLE_PRIVATE_KEY nuk mund të lexohet si çelës privat .p8. Kontrollo që çelësi të jetë i plotë në .env / Render Environment Variables.";
+    return "APPLE_PRIVATE_KEY nuk mund të lexohet si çelës privat .p8. Kontrollo që çelësi të jetë i plotë në .env / Railway Variables.";
   }
   if (code === "google_failed") {
     return `Identifikimi me Google dështoi në server. Kontrollo GOOGLE_CLIENT_ID dhe që origjina ${window.location.origin} është te Authorized JavaScript origins në Google Cloud Console, pastaj provo përsëri.`;
@@ -3565,9 +3565,9 @@ function providerSetupInfo(provider) {
       callbackLabel: "Authorized JavaScript origin",
       steps: [
         "Hap Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client IDs (Web application). Mund të përdorësh të njëjtin Client ID si Mine Chat i vjetër.",
-        `Te Authorized JavaScript origins shto saktësisht origjinën më poshtë (pa / në fund, me skemën dhe portën e saktë). Për Render: https://mine-chat-otya.onrender.com; lokalisht: http://localhost:3000.`,
-        "Vendos GOOGLE_CLIENT_ID në .env lokalisht ose te Environment Variables në Render (mos vendos asnjë sekret në frontend).",
-        "Rinis serverin lokalisht ose ribëj deploy në Render, pastaj kliko \"Continue with Google\"."
+        `Te Authorized JavaScript origins shto saktësisht origjinën më poshtë (pa / në fund, me skemën dhe portën e saktë). Për prodhim: https://chatbio.com; vetëm për zhvillim lokal: http://localhost:3000.`,
+        "Vendos GOOGLE_CLIENT_ID në .env lokalisht ose te Variables në Railway (mos vendos asnjë sekret në frontend).",
+        "Rinis serverin lokalisht ose ribëj deploy në Railway, pastaj kliko \"Continue with Google\"."
       ],
       note: "Google Identity Services nuk kërkon GOOGLE_CLIENT_SECRET dhe nuk hap /auth/google/callback. Nëse Client ID vjen nga Mine Chat i vjetër, shto edhe origjinën aktuale te Authorized JavaScript origins; përndryshe Google kthen origin_mismatch."
     };
@@ -3580,12 +3580,12 @@ function providerSetupInfo(provider) {
       callback: `${apiOrigin().replace(/^http:/, "https:")}/auth/apple/callback (shembull)`,
       callbackLabel: "Return URL që duhet të jetë HTTPS",
       steps: [
-        "Hap aplikacionin përmes URL-së HTTPS publike (p.sh. https://mine-chat-otya.onrender.com), jo përmes http://localhost.",
+        "Hap aplikacionin përmes URL-së HTTPS publike (p.sh. https://chatbio.com), jo përmes http://localhost.",
         "Regjistro të njëjtin URL te Apple Developer → Certificates, Identifiers & Profiles → Services ID → Sign in with Apple → Return URLs.",
         "Verifiko domain-in te Apple Developer → Services ID → Domains and Subdomains.",
-        "Rinis serverin ose ribëj deploy në Render dhe provo përsëri."
+        "Rinis serverin ose ribëj deploy në Railway dhe provo përsëri."
       ],
-      note: "Apple nuk lejon identifikim me http://localhost. Përdor URL-në HTTPS publike të Render-it ose një domain të lidhur me shërbimin."
+      note: "Apple nuk lejon identifikim me http://localhost. Përdor URL-në HTTPS publike https://chatbio.com ose domain-in e lidhur me shërbimin."
     };
   }
   return {
@@ -3596,12 +3596,12 @@ function providerSetupInfo(provider) {
     callbackLabel: "Return URL",
     steps: [
       `Në Apple Developer → Identifiers → Services ID: aktivizo "Sign in with Apple", shto domain-in (${callbackHost || "domain-in publik të aplikacionit"}) dhe regjistro Return URL të saktë si më poshtë.`,
-      "Verifiko domain-in te Apple Developer → Services ID → Domains and Subdomains. Shkarko file-in apple-developer-domain-association.txt dhe vendose te public/apple-developer-domain-association.txt në projekt (ose vendos përmbajtjen te APPLE_DOMAIN_ASSOCIATION në Render).",
+      "Verifiko domain-in te Apple Developer → Services ID → Domains and Subdomains. Shkarko file-in apple-developer-domain-association.txt dhe vendose te public/apple-developer-domain-association.txt në projekt (ose vendos përmbajtjen te APPLE_DOMAIN_ASSOCIATION në Railway).",
       "Krijo një Key (.p8) me \"Sign in with Apple\" dhe shëno Key ID; shkarko çelësin një herë.",
-      "Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY (përmbajtja e .p8) në .env lokalisht ose te Environment Variables në Render.",
-      "Në production Return URL ndjek hostin që hap aplikacionin (në Render: https://mine-chat-otya.onrender.com/auth/apple/callback). Mos vendos APPLE_REDIRECT_URI me host tjetër; nëse e vendos, duhet të përputhet me hostin aktual."
+      "Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY (përmbajtja e .p8) në .env lokalisht ose te Variables në Railway.",
+      "Në production Return URL ndjek hostin që hap aplikacionin (në prodhim: https://chatbio.com/auth/apple/callback). Mos vendos APPLE_REDIRECT_URI me host tjetër; nëse e vendos, duhet të përputhet me hostin aktual."
     ],
-    note: "APPLE_PRIVATE_KEY duhet të jetë çelësi .p8 i plotë (me -----BEGIN PRIVATE KEY----- dhe -----END PRIVATE KEY-----). Në Render mund të ruhet me rreshta të shpëtuar \\n. Apple nuk lejon http://localhost për Return URL."
+    note: "APPLE_PRIVATE_KEY duhet të jetë çelësi .p8 i plotë (me -----BEGIN PRIVATE KEY----- dhe -----END PRIVATE KEY-----). Në Railway mund të ruhet me rreshta të shpëtuar \\n. Apple nuk lejon http://localhost për Return URL."
   };
 }
 
@@ -3611,7 +3611,7 @@ function showProviderSetupModal(provider) {
   wrapper.appendChild(el("p", { class: "setup-intro", text: setup.intro }));
 
   if (setup.missing.length) {
-    wrapper.appendChild(el("div", { class: "setup-label", text: "Mungon në server (.env lokalisht ose Environment Variables në Render):" }));
+    wrapper.appendChild(el("div", { class: "setup-label", text: "Mungon në server (.env lokalisht ose Variables në Railway):" }));
     const chips = el("div", { class: "setup-chips" });
     setup.missing.forEach((name) => chips.appendChild(el("code", { class: "setup-chip", text: name })));
     wrapper.appendChild(chips);
@@ -4259,7 +4259,7 @@ function buildGeneralSection(panel) {
         "Modeli i paracaktuar",
         hasConfiguredModel
           ? "Automatik përdor modelin e fundit të përdorur. Modeli i zgjedhur zbatohet në hapjen e faqes dhe kur nis një bisedë të re. Modelet e pakonfiguruara nuk mund të zgjidhen."
-          : "Asnjë model nuk është i konfiguruar në server. Vendos OPENAI_API_KEY dhe modelet në .env lokalisht ose te Environment Variables në Render.",
+          : "Asnjë model nuk është i konfiguruar në server. Vendos OPENAI_API_KEY dhe modelet në .env lokalisht ose te Variables në Railway.",
         defaultModelSelect
       )
     )
@@ -4756,7 +4756,7 @@ function buildSecuritySection(panel) {
         class: "setting-note",
         text: "Serveri nuk ruan një bazë të dhënash me sesione, prandaj nuk shfaqet një listë e pajisjeve të tjera të identifikuara. Sign out fshin cookie-n e sesionit në këtë shfletues; për të shkëputur pajisje të tjera, dil nga llogaria atje."
       }),
-      user ? el("p", { class: "setting-note", text: "Për siguri më të lartë në prodhim, vendos SESSION_SECRET në Render Environment Variables që cookie-t e nënshkruara të mos pavlefshmëzohen pas çdo rinisjeje." }) : null
+      user ? el("p", { class: "setting-note", text: "Për siguri më të lartë në prodhim, vendos SESSION_SECRET në Railway Variables që cookie-t e nënshkruara të mos pavlefshmëzohen pas çdo rinisjeje." }) : null
     )
   );
 }
@@ -4793,7 +4793,7 @@ function buildAboutSection(panel) {
         "Ofruesi AI",
         configured.length
           ? `OpenAI — modelet e konfiguruara: ${configured.join(", ")}.`
-          : "OpenAI — asnjë model nuk është i konfiguruar në server (.env lokalisht ose Render Environment Variables).",
+          : "OpenAI — asnjë model nuk është i konfiguruar në server (.env lokalisht ose Railway Variables).",
         el("span", { class: `status-pill${configured.length ? " ok" : ""}`, text: configured.length ? "Aktiv" : "I pakonfiguruar" })
       ),
       settingRow(
@@ -4898,7 +4898,7 @@ const POLICY_DOCS = {
       {
         heading: "Pyetje të shpeshta",
         paragraphs: [
-          "Pse nuk marr përgjigje nga AI? — Kontrolloni që OPENAI_API_KEY dhe modelet (FAST_MODEL, THINKING_MODEL, PRO_MODEL) janë konfiguruar në server (.env lokalisht ose Environment Variables në Render) dhe që llogaria OpenAI ka akses/billing.",
+          "Pse nuk marr përgjigje nga AI? — Kontrolloni që OPENAI_API_KEY dhe modelet (FAST_MODEL, THINKING_MODEL, PRO_MODEL) janë konfiguruar në server (.env lokalisht ose Variables në Railway) dhe që llogaria OpenAI ka akses/billing.",
           "Ku ruhen bisedat e mia? — Vetëm në këtë shfletues (localStorage), të ndara sipas llogarisë ose vizitorit. Serveri nuk ruan biseda.",
           "Si t'i fshij të dhënat? — Settings → DATA CONTROLS → Fshi bisedat ose Fshi të dhënat. Për të shkëputur llogarinë: Sign out.",
           "Si të ndryshoj gjuhën ose stilin e përgjigjeve? — Settings → GENERAL (gjuha) dhe Settings → PERSONALIZATION (stili, udhëzimet e personalizuara, memoria).",
@@ -4929,7 +4929,7 @@ function buildHelpActions() {
     el("p", {
       text: configured.length
         ? `Modelet e konfiguruara: ${configured.map((model) => model.label).join(", ")}.`
-        : "Asnjë model AI nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe FAST_MODEL / THINKING_MODEL / PRO_MODEL në .env lokalisht ose te Environment Variables në Render, pastaj rinis serverin."
+        : "Asnjë model AI nuk është i konfiguruar. Vendos OPENAI_API_KEY dhe FAST_MODEL / THINKING_MODEL / PRO_MODEL në .env lokalisht ose te Variables në Railway, pastaj rinis serverin."
     })
   );
 

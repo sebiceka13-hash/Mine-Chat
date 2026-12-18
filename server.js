@@ -10,11 +10,11 @@ const { PDFParse } = require("pdf-parse");
 const { version: APP_VERSION } = require("./package.json");
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
-// Current public URL of this Bio Chat service on Render. Used only as the
-// production fallback when PUBLIC_ORIGIN is not set and the request host is
-// not a recognized public host. The host visited by the browser wins for
-// OAuth callbacks and canonical redirects (see oauthOrigin below).
-const DEFAULT_PUBLIC_ORIGIN = "https://mine-chat-otya.onrender.com";
+// Public production domain of this Bio Chat service. Used as the default
+// canonical origin when PUBLIC_ORIGIN is not set, and as the fallback when
+// the request host is not a recognized public host. The host visited by the
+// browser wins for OAuth callbacks and canonical redirects (see oauthOrigin below).
+const DEFAULT_PUBLIC_ORIGIN = "https://chatbio.com";
 
 const app = express();
 
@@ -25,8 +25,8 @@ app.set("trust proxy", 1);
 // FRONTEND_ORIGIN to the frontend origin(s), comma-separated. Same-origin
 // deployments need no configuration and receive no CORS headers.
 // In production PUBLIC_ORIGIN is only the fallback for unrecognized hosts;
-// OAuth callbacks follow the trusted host visited by the browser (the Render
-// URL or a custom domain once it is actually connected to this service).
+// OAuth callbacks follow the trusted host visited by the browser (ChatBio.com
+// or the connected Railway/Render service URL).
 function normalizeOrigin(value) {
   const raw = String(value || "").trim().replace(/\/+$/, "");
   if (!raw) return "";
@@ -86,6 +86,7 @@ function normalizeHost(value) {
 const CANONICAL_PUBLIC_HOST = normalizeHost(CANONICAL_PUBLIC_ORIGIN);
 const CONFIGURED_PUBLIC_HOST = normalizeHost(PUBLIC_ORIGIN || DEFAULT_PUBLIC_ORIGIN);
 const RENDER_EXTERNAL_HOST = normalizeHost(process.env.RENDER_EXTERNAL_HOSTNAME || process.env.RENDER_EXTERNAL_URL || "");
+const RAILWAY_PUBLIC_HOST = normalizeHost(process.env.RAILWAY_PUBLIC_DOMAIN || process.env.RAILWAY_STATIC_URL || "");
 
 if (IS_PRODUCTION) {
   app.use((req, res, next) => {
@@ -104,8 +105,8 @@ if (IS_PRODUCTION) {
     }
 
     // Canonicalize the official domain only: http -> https and www -> apex.
-    // The Render service hostname (*.onrender.com) keeps working for health checks
-    // and staging until the custom domain and DNS are actually connected in Render.
+    // The platform service hostname (Railway *.up.railway.app / Render *.onrender.com)
+    // keeps working for health checks and staging; ChatBio.com is the public domain.
     if (host === `www.${canonicalHost}` || (host === canonicalHost && proto === "http")) {
       return res.redirect(308, `${CANONICAL_PUBLIC_ORIGIN}${req.originalUrl || "/"}`);
     }
@@ -254,8 +255,8 @@ function modelSupportsReasoning(model) {
 
 function apiKeyProblemMessage() {
   return describeApiKeyProblem() === "invalid"
-    ? "OPENAI_API_KEY ka format të pavlefshëm. Vendos një çelës real OpenAI (fillon me sk-) në .env (lokalisht) ose te Environment Variables në Render."
-    : "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Environment Variables në Render.";
+    ? "OPENAI_API_KEY ka format të pavlefshëm. Vendos një çelës real OpenAI (fillon me sk-) në .env (lokalisht) ose te Variables në Railway."
+    : "Mungon OPENAI_API_KEY. Vendos çelësin real në .env (lokalisht) ose te Variables në Railway.";
 }
 
 function publicModels() {
@@ -272,7 +273,7 @@ function publicModels() {
       reason: !hasKey
         ? apiKeyProblemMessage()
         : !model
-          ? "Modeli nuk është konfiguruar (.env lokalisht ose Environment Variables në Render: FAST_MODEL/THINKING_MODEL/PRO_MODEL ose OPENAI_MODEL)."
+          ? "Modeli nuk është konfiguruar (.env lokalisht ose Variables në Railway: FAST_MODEL/THINKING_MODEL/PRO_MODEL ose OPENAI_MODEL)."
           : "",
       vision: configured && modelSupportsVision(mode, model),
       webSearch: configured && modelSupportsWebSearch(mode, model)
@@ -407,13 +408,13 @@ function safeError(error) {
     return { status: 400, message: apiKeyProblemMessage() };
   }
   if (code === "missing_model") {
-    return { status: 400, message: "Mungon konfigurimi i modelit: vendos FAST_MODEL, THINKING_MODEL dhe PRO_MODEL (ose OPENAI_MODEL) në .env (lokalisht) ose te Environment Variables në Render." };
+    return { status: 400, message: "Mungon konfigurimi i modelit: vendos FAST_MODEL, THINKING_MODEL dhe PRO_MODEL (ose OPENAI_MODEL) në .env (lokalisht) ose te Variables në Railway." };
   }
   if (code === "validation_error") {
     return { status: error?.status || 400, message: error?.message || "Kërkesë e pavlefshme." };
   }
   if (status === 401) {
-    return { status: 401, message: "API key i pavlefshëm ose pa akses. Kontrollo OPENAI_API_KEY në .env (lokalisht) ose te Environment Variables në Render." };
+    return { status: 401, message: "API key i pavlefshëm ose pa akses. Kontrollo OPENAI_API_KEY në .env (lokalisht) ose te Variables në Railway." };
   }
   const rawCode = String(error?.code || error?.error?.code || "").toLowerCase();
   if (rawCode === "content_policy_violation" || rawCode === "moderation_blocked" || msg.includes("safety") || msg.includes("moderation") || msg.includes("content policy")) {
@@ -839,7 +840,7 @@ function parseCookies(req) {
 }
 
 function isSecureRequest(req) {
-  // Render terminates TLS and forwards X-Forwarded-Proto; trust proxy is enabled.
+  // Railway/Render terminate TLS and forward X-Forwarded-Proto; trust proxy is enabled.
   // In production, always mark auth cookies Secure so they are never sent in clear.
   return IS_PRODUCTION ? true : !!req.secure;
 }
@@ -850,7 +851,7 @@ function requestOrigin(req) {
   const forwardedProto = String(req.headers?.["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
   const proto = forwardedProto || req.protocol || "http";
   if (IS_PRODUCTION) {
-    // Public production callbacks must be HTTPS; Render terminates TLS and
+    // Public production callbacks must be HTTPS; Railway/Render terminates TLS and
     // forwards X-Forwarded-Proto=https (trust proxy is enabled above).
     if (proto !== "https" && !req.secure) return "";
     return `https://${host}`;
@@ -863,15 +864,15 @@ function isTrustedOAuthHost(host) {
   if (host === CANONICAL_PUBLIC_HOST || host === `www.${CANONICAL_PUBLIC_HOST}`) return true;
   if (CONFIGURED_PUBLIC_HOST && host === CONFIGURED_PUBLIC_HOST) return true;
   if (RENDER_EXTERNAL_HOST && host === RENDER_EXTERNAL_HOST) return true;
+  if (RAILWAY_PUBLIC_HOST && host === RAILWAY_PUBLIC_HOST) return true;
   // Keep the existing Render service URL working even if RENDER_EXTERNAL_HOSTNAME is absent.
   return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.onrender\.com$/.test(host);
 }
 
 function oauthOrigin(req) {
   // OAuth callbacks must match the host the browser is actually using.
-  // Supported: the Render *.onrender.com URL (e.g. mine-chat-otya.onrender.com),
-  // the configured PUBLIC_ORIGIN / canonical custom domain, and localhost in
-  // development. Unknown hosts fall back to PUBLIC_ORIGIN.
+  // Supported: ChatBio.com (canonical), the connected Railway/Render service
+  // hostname, and localhost in development. Unknown hosts fall back to PUBLIC_ORIGIN.
   const host = normalizeHost(req.get ? req.get("host") : req.headers?.host);
   const origin = requestOrigin(req);
   if (origin && isTrustedOAuthHost(host)) return origin;
@@ -935,7 +936,7 @@ function safeReturnTo(value) {
 function readPrivateKey(raw) {
   let value = String(raw || "").trim();
   if (!value) return "";
-  // Render dashboard / .env values are sometimes pasted with surrounding quotes.
+  // Railway/Render dashboard / .env values are sometimes pasted with surrounding quotes.
   if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
     value = value.slice(1, -1).trim();
   }
@@ -1502,10 +1503,10 @@ const httpServer = app.listen(PORT, HOST, () => {
   console.log(`[AUTH] Google Sign-In: ${bootGoogleMode}`);
   console.log(`[AUTH] Apple Sign-In: ${bootAppleMissing.length ? `jo aktiv (mungon: ${bootAppleMissing.join(", ")})` : "aktiv"}`);
   if (IS_PRODUCTION) {
-    console.log(`[AUTH] OAuth callback origin: ndjek hostin e vizituar (${DEFAULT_PUBLIC_ORIGIN} ose domain i lidhur); fallback ${PUBLIC_ORIGIN}.`);
+    console.log(`[AUTH] OAuth callback origin: ndjek hostin e vizituar (${DEFAULT_PUBLIC_ORIGIN} ose URL e shërbimit Railway/Render); fallback ${PUBLIC_ORIGIN}.`);
   }
   if (SESSION_SECRET_EPHEMERAL) {
-    console.warn("[AUTH] SESSION_SECRET nuk është vendosur; po përdoret një sekret i përkohshëm. Sesionet do të pavlefshëmizohen pas rinisjes së serverit. Vendos SESSION_SECRET në .env / Render Environment Variables.");
+    console.warn("[AUTH] SESSION_SECRET nuk është vendosur; po përdoret një sekret i përkohshëm. Sesionet do të pavlefshëmizohen pas rinisjes së serverit. Vendos SESSION_SECRET në .env / Railway Variables.");
   }
 });
 
