@@ -1117,10 +1117,29 @@ function createAppleClientSecret(cfg) {
 }
 
 let appleJwksCache = { fetchedAt: 0, keys: [] };
+let appleJwksForcedAt = 0;
+
+async function getAppleJwks(force = false) {
+  const now = Date.now();
+  const cacheFresh = appleJwksCache.keys.length > 0 && now - appleJwksCache.fetchedAt < 60 * 60 * 1000;
+  // Force a refresh when Apple rotates signing keys (unknown kid), throttled
+  // so bogus kid values cannot trigger unlimited JWKS requests.
+  if (cacheFresh && (!force || now - appleJwksForcedAt < 15 * 1000)) {
+    return appleJwksCache.keys;
+  }
+  const jwksRes = await fetchWithTimeout("https://appleid.apple.com/auth/keys", { headers: { Accept: "application/json" } });
+  if (!jwksRes.ok) throw new Error(`Apple JWKS HTTP ${jwksRes.status}`);
+  const jwks = await jwksRes.json();
+  const keys = Array.isArray(jwks.keys) ? jwks.keys : [];
+  if (!keys.length) throw new Error("Apple JWKS list is empty.");
+  appleJwksCache = { fetchedAt: Date.now(), keys };
+  if (force) appleJwksForcedAt = Date.now();
+  return keys;
+}
 
 async function verifyAppleIdToken(idToken, cfg) {
   const parts = String(idToken || "").split(".");
-  if (parts.length !== 3) throw new Error("Apple id_token i pavlefshëm.");
+  if (parts.length !== 3 || parts.some((part) => !part)) throw new Error("Apple id_token i pavlefshëm.");
   let header;
   try {
     header = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
@@ -1129,15 +1148,11 @@ async function verifyAppleIdToken(idToken, cfg) {
   }
   if (header.alg !== "RS256" || !header.kid) throw new Error("Algoritmi i Apple id_token nuk lejohet.");
 
-  if (!appleJwksCache.keys.length || Date.now() - appleJwksCache.fetchedAt > 60 * 60 * 1000) {
-    const jwksRes = await fetchWithTimeout("https://appleid.apple.com/auth/keys", { headers: { Accept: "application/json" } });
-    if (!jwksRes.ok) throw new Error(`Apple JWKS HTTP ${jwksRes.status}`);
-    const jwks = await jwksRes.json();
-    appleJwksCache = { fetchedAt: Date.now(), keys: Array.isArray(jwks.keys) ? jwks.keys : [] };
+  let jwk = (await getAppleJwks()).find((key) => key && key.kid === header.kid);
+  if (!jwk) {
+    jwk = (await getAppleJwks(true)).find((key) => key && key.kid === header.kid);
   }
-
-  const jwk = appleJwksCache.keys.find((key) => key && key.kid === header.kid);
-  if (!jwk) throw new Error("Çelësi publik i Apple nuk u gjet.");
+  if (!jwk || jwk.kty !== "RSA") throw new Error("Çelësi publik i Apple nuk u gjet.");
   const publicKey = crypto.createPublicKey({ key: jwk, format: "jwk" });
   const validSignature = crypto.verify(
     "sha256",
@@ -1147,12 +1162,18 @@ async function verifyAppleIdToken(idToken, cfg) {
   );
   if (!validSignature) throw new Error("Nënshkrimi i Apple id_token nuk është i vlefshëm.");
 
-  const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  let payload;
+  try {
+    payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  } catch {
+    throw new Error("Apple id_token payload i pavlefshëm.");
+  }
   const now = Math.floor(Date.now() / 1000);
   if (payload.iss !== "https://appleid.apple.com") throw new Error("Issuer i Apple id_token nuk përputhet.");
   if (payload.aud !== cfg.clientId) throw new Error("Audience e Apple id_token nuk përputhet.");
   if (!payload.sub) throw new Error("Apple id_token pa sub.");
-  if (typeof payload.exp === "number" && payload.exp < now - 60) throw new Error("Apple id_token ka skaduar.");
+  if (typeof payload.exp !== "number" || payload.exp < now - 60) throw new Error("Apple id_token ka skaduar.");
+  if (typeof payload.iat === "number" && payload.iat > now + 300) throw new Error("Apple id_token është lëshuar në të ardhmen.");
   return payload;
 }
 
