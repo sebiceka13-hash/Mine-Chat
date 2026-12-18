@@ -953,14 +953,17 @@ function googleConfig(req) {
   const redirectUri = oauthRedirectUri(req, "GOOGLE_REDIRECT_URI", "/auth/google/callback");
   // Google Identity Services (same popup flow as the old MineChat) verifies a
   // signed ID token on the server and needs only the public Web Client ID.
-  // GOOGLE_CLIENT_SECRET is optional and only enables the /auth/google redirect fallback.
+  // GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET enable the standard OAuth 2.0 Web
+  // Client redirect flow (/auth/google -> /auth/google/callback).
   const missing = missingEnvVars(["GOOGLE_CLIENT_ID"]);
+  const redirectMissing = missingEnvVars(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]);
   return {
     configured: missing.length === 0,
     clientId,
     clientSecret,
     redirectUri,
-    redirectConfigured: missing.length === 0 && !!clientSecret,
+    redirectConfigured: redirectMissing.length === 0,
+    redirectMissing,
     missing
   };
 }
@@ -995,7 +998,8 @@ function publicProviderInfo(req) {
       // Public OAuth client identifier needed by Google Identity Services in the
       // frontend. Never expose GOOGLE_CLIENT_SECRET here.
       clientId: google.clientId || "",
-      redirectConfigured: google.redirectConfigured
+      redirectConfigured: google.redirectConfigured,
+      redirectMissing: google.redirectMissing
     },
     apple: {
       configured: apple.configured,
@@ -1312,7 +1316,8 @@ app.get("/.well-known/apple-developer-domain-association.txt", (req, res) => {
 
 app.get("/auth/google", (req, res) => {
   const cfg = googleConfig(req);
-  if (!cfg.redirectConfigured) return authErrorRedirect(res, "google_not_configured");
+  if (!cfg.configured) return authErrorRedirect(res, "google_not_configured");
+  if (!cfg.redirectConfigured) return authErrorRedirect(res, "google_secret_missing");
   const state = crypto.randomBytes(24).toString("base64url");
   setStateCookie(req, res, { state, provider: "google", returnTo: safeReturnTo(req.query.returnTo) });
   const params = new URLSearchParams({
@@ -1330,7 +1335,12 @@ app.get("/auth/google/callback", async (req, res) => {
   clearStateCookie(req, res);
   try {
     const { code, state, error } = req.query;
-    if (error) return authErrorRedirect(res, "google_denied");
+    if (error) {
+      const providerError = String(error).toLowerCase();
+      if (providerError === "access_denied") return authErrorRedirect(res, "google_denied");
+      if (/deleted_client|invalid_client/.test(providerError)) return authErrorRedirect(res, "google_client_invalid");
+      return authErrorRedirect(res, "google_failed");
+    }
     const stateData = verifySignedToken(parseCookies(req)[STATE_COOKIE]);
     if (!stateData || stateData.provider !== "google" || !state || !timingSafeEqualStrings(stateData.state, state)) {
       return authErrorRedirect(res, "google_state_mismatch");
@@ -1352,8 +1362,11 @@ app.get("/auth/google/callback", async (req, res) => {
     });
     const tokenData = await tokenRes.json().catch(() => ({}));
     if (!tokenRes.ok || !tokenData.access_token) {
-      const err = new Error(`Google token exchange failed: ${tokenData.error || `HTTP ${tokenRes.status}`}`);
+      const providerError = String(tokenData.error || "").toLowerCase();
+      const err = new Error(`Google token exchange failed: ${providerError || `HTTP ${tokenRes.status}`}`);
       err.status = tokenRes.status;
+      if (["invalid_client", "deleted_client", "unauthorized_client"].includes(providerError)) err.oauthCode = "google_client_invalid";
+      else if (providerError === "redirect_uri_mismatch") err.oauthCode = "google_redirect_mismatch";
       throw err;
     }
 
@@ -1380,7 +1393,7 @@ app.get("/auth/google/callback", async (req, res) => {
     authSuccessRedirect(res, stateData.returnTo || "/");
   } catch (error) {
     logError("GOOGLE_OAUTH", error);
-    authErrorRedirect(res, "google_failed");
+    authErrorRedirect(res, error?.oauthCode || "google_failed");
   }
 });
 
@@ -1445,8 +1458,10 @@ app.post("/auth/apple/callback", express.urlencoded({ extended: false, limit: "6
     });
     const tokenData = await tokenRes.json().catch(() => ({}));
     if (!tokenRes.ok || !tokenData.id_token) {
-      const err = new Error(`Apple token exchange failed: ${tokenData.error || `HTTP ${tokenRes.status}`}`);
+      const providerError = String(tokenData.error || "").toLowerCase();
+      const err = new Error(`Apple token exchange failed: ${providerError || `HTTP ${tokenRes.status}`}`);
       err.status = tokenRes.status;
+      if (["invalid_client", "unauthorized_client"].includes(providerError)) err.oauthCode = "apple_client_invalid";
       throw err;
     }
 
@@ -1471,7 +1486,7 @@ app.post("/auth/apple/callback", express.urlencoded({ extended: false, limit: "6
     authSuccessRedirect(res, stateData.returnTo || "/");
   } catch (error) {
     logError("APPLE_OAUTH", error);
-    authErrorRedirect(res, "apple_failed");
+    authErrorRedirect(res, error?.oauthCode || "apple_failed");
   }
 });
 

@@ -3524,14 +3524,18 @@ const AUTH_ERROR_TEXT = {
   google_denied: "Identifikimi me Google u anulua.",
   apple_denied: "Identifikimi me Apple u anulua.",
   google_state_mismatch: "Sesioni i identifikimit me Google skadoi ose nuk përputhet (state i pavlefshëm). Provo përsëri.",
-  apple_state_mismatch: "Sesioni i identifikimit me Apple skadoi ose nuk përputhet (state i pavlefshëm). Provo përsëri."
+  apple_state_mismatch: "Sesioni i identifikimit me Apple skadoi ose nuk përputhet (state i pavlefshëm). Provo përsëri.",
+  google_secret_missing: "Google OAuth kërkon GOOGLE_CLIENT_SECRET në server për flow-in me redirect. Vendos GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në .env (lokalisht) ose te Variables në Railway dhe provo përsëri.",
+  google_client_invalid: "Google OAuth client është i fshirë ose i pavlefshëm (deleted_client / invalid_client). Krijo një Google OAuth 2.0 Web Client të ri në Google Cloud Console dhe përditëso GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në server.",
+  google_redirect_mismatch: "Redirect URI nuk përputhet me Google Cloud Console. Shto https://chatbio.com/auth/google/callback te Authorized redirect URIs.",
+  apple_client_invalid: "Apple OAuth client është i pavlefshëm (invalid_client). Kontrollo APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY dhe Return URL https://chatbio.com/auth/apple/callback."
 };
 
 function authErrorMessage(code) {
   const origin = apiOrigin();
   if (AUTH_ERROR_TEXT[code]) return AUTH_ERROR_TEXT[code];
   if (code === "google_not_configured") {
-    return `Google Sign-In nuk është konfiguruar në server. Vendos GOOGLE_CLIENT_ID në .env (lokalisht) ose te Variables në Railway dhe shto origjinën ${window.location.origin} te Authorized JavaScript origins në Google Cloud Console.`;
+    return `Google Sign-In nuk është konfiguruar në server. Vendos GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në .env (lokalisht) ose te Variables në Railway dhe shto origjinën ${window.location.origin} te Authorized JavaScript origins / Authorized redirect URIs në Google Cloud Console.`;
   }
   if (code === "apple_not_configured") {
     return `Apple OAuth nuk është konfiguruar në server. Vendos APPLE_CLIENT_ID (Service ID), APPLE_TEAM_ID, APPLE_KEY_ID dhe APPLE_PRIVATE_KEY në .env (lokalisht) ose te Variables në Railway, dhe regjistro Return URL: ${origin}/auth/apple/callback`;
@@ -3557,19 +3561,24 @@ function providerSetupInfo(provider) {
   let callbackHost = "";
   try { callbackHost = new URL(callback).host; } catch {}
   if (provider === "google") {
+    const googleMissing = Array.from(new Set([
+      ...(info.missing || []),
+      ...(info.redirectMissing || []),
+      ...(info.configured && !info.redirectConfigured ? ["GOOGLE_CLIENT_SECRET"] : [])
+    ]));
     return {
       title: "Konfigurimi i Google Sign-In mungon",
-      intro: "Identifikimi me Google përdor Google Identity Services (i njëjti popup flow si Mine Chat i vjetër) dhe kërkon vetëm GOOGLE_CLIENT_ID në server. Nuk shfaqet asnjë hyrje e simuluar.",
-      missing: info.missing && info.missing.length ? info.missing : ["GOOGLE_CLIENT_ID"],
-      callback: window.location.origin,
-      callbackLabel: "Authorized JavaScript origin",
+      intro: "Identifikimi me Google përdor Google Identity Services (popup) ose OAuth 2.0 Web Client me redirect në server. Nuk shfaqet asnjë hyrje e simuluar.",
+      missing: googleMissing.length ? googleMissing : ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+      callback: info.redirectUri || `${apiOrigin()}/auth/google/callback`,
+      callbackLabel: "Authorized redirect URI",
       steps: [
-        "Hap Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client IDs (Web application). Mund të përdorësh të njëjtin Client ID si Mine Chat i vjetër.",
-        `Te Authorized JavaScript origins shto saktësisht origjinën më poshtë (pa / në fund, me skemën dhe portën e saktë). Për prodhim: https://chatbio.com; vetëm për zhvillim lokal: http://localhost:3000.`,
-        "Vendos GOOGLE_CLIENT_ID në .env lokalisht ose te Variables në Railway (mos vendos asnjë sekret në frontend).",
+        "Hap Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client IDs (Web application). Krijo një Web Client të ri (mos përdor një client të fshirë/deleted_client).",
+        `Te Authorized JavaScript origins shto https://chatbio.com dhe origjinën aktuale për testim (${window.location.origin}); te Authorized redirect URIs shto ${info.redirectUri || `${apiOrigin()}/auth/google/callback`}.`,
+        "Vendos GOOGLE_CLIENT_ID dhe GOOGLE_CLIENT_SECRET në .env lokalisht ose te Variables në Railway (mos vendos asnjë sekret në frontend).",
         "Rinis serverin lokalisht ose ribëj deploy në Railway, pastaj kliko \"Continue with Google\"."
       ],
-      note: "Google Identity Services nuk kërkon GOOGLE_CLIENT_SECRET dhe nuk hap /auth/google/callback. Nëse Client ID vjen nga Mine Chat i vjetër, shto edhe origjinën aktuale te Authorized JavaScript origins; përndryshe Google kthen origin_mismatch."
+      note: "Me GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET përdoret flow-i standard me redirect (/auth/google → /auth/google/callback). Pa GOOGLE_CLIENT_SECRET aktivizohet vetëm popup-i Google Identity Services (kërkon Authorized JavaScript origin)."
     };
   }
   if (provider === "apple" && info.configured && info.httpsRequired) {
@@ -3778,7 +3787,10 @@ function openAuthModal() {
   wrapper.appendChild(el("p", { class: "auth-sub", text: "Identifikohu për t'i lidhur bisedat me llogarinë tënde. Bisedat e vizitorit mbeten të ndara dhe nuk kalojnë automatikisht në llogari." }));
 
   const googleInfo = authSession.providers && authSession.providers.google;
-  const googleGisReady = !!(googleInfo && googleInfo.configured && googleInfo.clientId);
+  // Prefer the standard OAuth 2.0 Web Client redirect flow when both
+  // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are configured on the server.
+  const googleRedirectReady = !!(googleInfo && googleInfo.configured && googleInfo.redirectConfigured);
+  const googleGisReady = !!(googleInfo && googleInfo.configured && googleInfo.clientId && !googleRedirectReady);
   const googleSlot = el("div", { class: "provider-gis-slot", id: "auth-google-slot" });
   const googleButton = el("button", { type: "button", class: "provider-btn google", id: "auth-google" });
   googleButton.innerHTML =
@@ -3829,15 +3841,17 @@ async function startOAuth(provider) {
     : returnToPath;
 
   if (provider === "google") {
-    // Old MineChat flow: Google Identity Services popup returns a signed ID
-    // token to POST /api/auth/google; /auth/google is only a redirect fallback.
+    // Standard OAuth 2.0 Web Client flow: server uses GOOGLE_CLIENT_ID and
+    // GOOGLE_CLIENT_SECRET, callback is https://chatbio.com/auth/google/callback.
+    if (info.redirectConfigured) {
+      window.location.href = apiUrl(`/auth/google?returnTo=${encodeURIComponent(returnTo)}`);
+      return;
+    }
+    // Google Identity Services popup fallback (Client ID only): returns a
+    // signed ID token to POST /api/auth/google.
     const loaded = await loadGoogleIdentityScript();
     if (loaded && ensureGoogleIdentity(info.clientId)) {
       window.google.accounts.id.prompt();
-      return;
-    }
-    if (info.redirectConfigured) {
-      window.location.href = apiUrl(`/auth/google?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
     showToast("Google Sign-In nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri.", "error", 3800);
